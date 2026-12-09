@@ -168,6 +168,18 @@ The ranking is structural:
   - rejected only because it uses all 512 bits, leaving no parity bit in a 64-byte element;
   - it has 0.5 bit more rho than bk511, and a 29-bit fold constant against bk511's 27.
 - **Fixing *b* = 7 at 383 and 511:** gives *c* = 10386889 and *c* = 172034737, with a larger fold constant at 511. The smallest-*b* rule is just as rigid and yields smaller *c*.
+- **Other 384-bit *j* = 0 proposals** (each called "secp384k1", each with different parameters):
+
+  | Proposal | *p* | *b* | Selection | Twist |
+  |---|---|---|---|---|
+  | Finney-384 (Roasbeef/finneycurves) | 2<sup>384</sup> − 225114369 | 7 | *b* = 7 fixed, twist 3·prime | 3·*P*<sub>383</sub> |
+  | yelhousni/secp384k1 | 2<sup>384</sup> − 3474933 | 11 | smallest *c*, then smallest *b*, twist 3·prime | 3·*P*<sub>383</sub> |
+  | callebtc/secp384k1 | 2<sup>384</sup> − 25454517 | 10 | "NUMS" (rule not restated here) | 3·*q* |
+
+  - The yelhousni curve states the same criteria as this document's rule, applied at *k* = 384. That is an independent arrival at the same rule; we have not recomputed its search.
+  - All three use the full 384 bits, so a 48-byte encoding has no spare bit for parity.
+  - The 512-bit member of the Finney family, Finney-512, is the secp512k1 discussed above.
+  - Three different curves sharing one SECG-style name is a further reason this document uses its own names.
 - **brainpoolP512t1** (RFC 5639):
   - pseudo-random parameters from π and *e* seeds via SHA-1;
   - the BADA55 analysis found procedure mismatches and coefficient overlaps at smaller sizes. These are transparency problems, not ECDLP breaks;

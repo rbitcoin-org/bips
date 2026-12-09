@@ -150,7 +150,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
   - This covers distinct keys only. Key reuse through `OP_DUP` can exhaust the bk budgets; BIP342's 50 was sized to survive even reuse.
 
 **Still open:**
-- **Q5. Curve comparison:** mostly done in `bip-bk-curves.md` Rationale (P-521, Roasbeef secp512k1, b=7-fixed variants, brainpool, Ed448). Still to do: confirm Roasbeef/finneycurves "Finney-512" is the same curve as secp512k1; check calle's curves (Delving #76) and decaf448.
+- **Q5. Curve comparison — done 2026-12-09.** Finney-512 is Roasbeef's secp512k1 (2^512−314258493, b=7; finneycurves `docs/raw/2026-12-05-p512-check.gp`). The 384-bit landscape (Finney-384, yelhousni, callebtc) is in `bip-bk-curves.md`; yelhousni states our rule at k=384 (not recomputed). decaf448 is covered by the Ed448 bullet (cofactor 4 → decaf wrapper).
 - **Q6. Sighash and SHRINCS binding — decided 2026-12-09:**
   - Message = BIP342 common signature message, with `key_version` = 0x01 for bk383, 0x02 for bk511, 0x03 for SHRINCS (parameter-set version 0x00); secp256k1 stays 0x00.
   - SHRINCS `ctx` = a short fixed ASCII string (draft: `bitcoin/tapscript`).
