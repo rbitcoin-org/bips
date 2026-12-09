@@ -131,8 +131,11 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
     - bk383 fits under its n-of-n ceiling of 147.
     - bk511 (portable C, 9×57) is over its ceiling of 195.
   - **With x86-64 assembly** (2026-12-09, libbkcurves `8444c01`): 8×64 words with mulx/adcx/adox bring bk511 to 3.55–3.68× (weight ≈ 177–184), about 6% under the ceiling.
-    - That holds only on x86-64 CPUs with BMI2/ADX, on one CPU and one compiler so far.
-    - Portable C stays at ~4.7–4.8× (≈ 235–240). ARM64 is unmeasured.
+    - That holds only on x86-64 CPUs with BMI2/ADX. On AMD Zen 4 (GitHub runner, gcc 13) it is 3.83× (≈ 191), a ~2% margin.
+    - Portable C stays at ~4.7–5.1× (≈ 235–254).
+    - **ARM64** (GitHub runners, libbkcurves `1fdea61`): nothing clears the ceiling.
+      - The best is the portable 9×57 C field: 4.84× (≈ 242) on Neoverse-V3 with clang, 5.26× (≈ 263) on Neoverse-N2 with gcc, and 4.89× (≈ 245) on Apple M1 (virtual).
+      - The first ARM64 assembly (mul/umulh, product scanning) is correct but slower: 5.45–7.07×.
     - **Open decision:** may a consensus weight rest on an assembly-only speed? If not, bk511 needs a higher ceiling or a different role.
     - Results from more machines are being collected with `bk/bench.sh`.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.

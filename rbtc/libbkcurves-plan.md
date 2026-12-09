@@ -91,7 +91,11 @@ Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify pe
 - **CPU check:** `bk511_init` checks CPUID for BMI2/ADX.
 - **Where the time went:** mul and sqr alone gained only 1.3× (26 / 20 ns against 35 / 24). The rest of the gain came from making the ~1,900 adds and ~950 negations per verification cheap, since saturated words have no headroom for lazy additions.
 - **Portable 8×64 C** is slower than 9×57 (6.4×). It stays as the readable reference that the assembly is tested against.
-- **Open:** the weight is a consensus number, and only the x86-64 assembly path clears the ceiling. ARM64 is unmeasured; an ARM64 mul/umulh kernel would be the next step if needed.
+- **ARM64** (`1fdea61`, run by the `bk bench` workflow on GitHub's ARM64 Linux and macOS runners):
+  - An AArch64 kernel (mul/umulh product scanning, adds/adcs chains) passes every test, but is slower than portable 9×57 C: 5.45–7.07× against 4.84–5.26×.
+  - Its mul is 46–56 ns against 45–49 ns for 9×57 C. Every product goes through one carry-flag chain.
+  - Nothing on ARM64 is under 195.
+- **Open:** the weight is a consensus number, and only the x86-64 assembly path clears the ceiling: ~6% margin on Intel Lunar Lake, ~2% on AMD Zen 4.
 
 1. **Repo and skeleton.** v0.8.0 history plus a commit deleting the non-goal modules. Add `src/bk383.c`, `src/bk511.c`, `curves/*.h`, and the public headers.
    - *Red:* `bk383_context_create` exists and the test binary for both curves builds.
