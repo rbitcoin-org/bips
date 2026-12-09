@@ -110,7 +110,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 3. **The move exemption is a consensus-spec subtlety.** `ROLL`/`2ROT` are implemented as erase-and-insert. The spec must say "reordering is not output", and list the opcodes explicitly.
 4. **EC-specific CAT+CSFS covenant tricks don't carry over to SHRINCS.** They need large concatenations. That is fine, since they are EC-specific anyway.
 5. **Large constants cannot appear in the script.** Pushes are outputs, so they stay ≤ 520. That means no `<large> EQUAL`.
-6. **Policy.** Core has `MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE = 80` (policy.h:58, policy.cpp:336–340) for `0xc0`. Our 383 and 511 signatures (96/97 and 128/129 bytes) and every SHRINCS signature are non-standard until the policy BIP raises it. This applies to Design B in P2TR *and* P2MR.
+6. **Relay (no policy BIP from us).** Core has `MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE = 80` (policy.h:58) for `0xc0`. Our 96/97- and 128/129-byte signatures and every SHRINCS signature are non-standard to Core until Core changes it. That is a fact to note for deployment, not something we specify.
 7. **Budget.** The sigops budget is 50 + witness size. A 5.7 kB SHRINCS witness therefore funds about 115 cheap 50-WU checks, so the curve-key costs must be set per curve (Q4).
 
 ## 4. Curve naming
@@ -127,27 +127,29 @@ That is a collision search only, not trademark clearance. "Rearden" is a mark th
 
 `curves-spec.md` in this directory still says secp383k1/secp511k1 and will be renamed once a name is chosen.
 
-## 5. Open questions
+## 5. Questions: decided and open
 
-- **Q1. Depth-0.** BIP 360 allows m=0, and #2388 (merged today) made it execute normally again. Should policy discourage it? A single-leaf output tells everyone it has no backup leaf.
-- **Q2. secp256k1 33-byte full point** as an extra key type next to the 32-byte x-only one.
-  - Costs 1 byte. Gives uniform parity handling with the new curves, whose parity fits in their spare top bit.
-  - Under Design B, 32 stays BIP340. 33 would be an added key type, and today it is an unknown type that succeeds.
-- **Q8. Unknown SHRINCS version byte:** succeed (upgrade hook) or fail? Leaning succeed, for symmetry with BIP342. Wallets must only use defined versions.
-- **Q9. Hash-to-scalar and nonce derivation for bk383/bk511.** BIP340's tagged SHA-256 is too narrow for 383/511-bit n.
-  - Reducing a hash mod n needs ≥ n bits + 128 to keep bias negligible. Nonce bias is fatal for Schnorr.
-  - Candidates: SHAKE256 truncated (Delving #39), or a tagged SHA-512 expansion.
-  - The choice also affects HSM friendliness.
-- **Q10. Budget for large SHRINCS spends** (Delving #50, #51):
-  - weight is ~290 vB (stateful) to ~1,600 vB (stateless) against 154 vB for P2TR;
-  - ZmnSCPxj asks whether the witness discount should track validation cost.
-  - SHRINCS is cheap per byte (≤0.483 compressions per byte), so the existing per-byte budget covers it. This needs a benchmark, not a new rule.
-- **Q4. Per-curve sigop cost.** Rough scalar-multiplication cost is about 3.3× (383) and 8× (511) BIP340, while the signatures are only 1.5× and 2× as large. Benchmark in rbitcoin.
-- **Q5. Curves.** Generation rule and validation are in `curves-spec.md`. bk511 embedding degree now exact (= n−1, maximal; factorization of n−1 independently re-checked). Compare against Finney-512, P-521 and Ed448 for the Rationale section.
-- **Q6. Sighash / SHRINCS binding.**
-  - Message = BIP 341/342 sighash; `ctx` string; trailing hash-type byte. The indicator byte fixes the length, so the extra byte is unambiguous.
-  - New-curve challenge hashes use their own tags.
-- **Q7. Staging.** Under Design B: `OP_CHECKSHRINCS` + P2MR first, curve key types separately.
+**Decided:**
+- **Q1. Depth-0:** no policy position. We don't do policy.
+- **Q2. 33-byte secp256k1:** no. Change for change's sake.
+- **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark.
+- **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
+- **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
+  - nonces are wide, via RFC 9380 `expand_message_xmd`/SHA-256, at bitlen(n) + 128 bits;
+  - the challenge is an unreduced 256-bit tagged SHA-256, since 2^256 < n.
+  - Open for reviewers: a full-width challenge as the conservative alternative.
+
+**Q10. Validation cost.** Applies to all new checks. Starting points, to be revised by benchmarks:
+
+| Check | Cost per check | Free |
+|---|---|---|
+| bk383 | 100 | 1 (TBD meaning) |
+| bk511 | 200 | 1 (TBD meaning) |
+| SHRINCS | 500 | 1 (TBD meaning) |
+| secp256k1 (unchanged) | 50 | — |
+
+- The high EC costs bound worst-case block validation time.
+- "1 free": the first such check per input is not charged? To be confirmed.
 
 ## 6. Steps
 
@@ -158,10 +160,9 @@ That is a collision search only, not trademark clearance. "Rearden" is a mark th
    - Tripwire mailing-list post; Delving 3288 and 3454; Finney curves.
 3. **Decide A vs B, then Q1–Q10.**
 4. **Draft BIPs** (Design B shape):
-   - **(i)** curve spec + Schnorr over the two curves;
+   - **(i)** curves: `bip-bk-curves.md` and Schnorr: `bip-bk-schnorr.md` (drafted; reference implementation and vectors in `bk/`);
    - **(ii)** tapscript key types 48/64 (+33?);
    - **(iii)** `OP_CHECKSHRINCS*` + element rule;
-   - **(iv)** policy;
    - P2MR = BIP 360 as is.
 5. **Reference implementation + benchmarks in rbitcoin.** Consensus area: ask first.
 6. **Publish:** Delving → mailing list → bips PRs.
