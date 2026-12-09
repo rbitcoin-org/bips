@@ -146,6 +146,13 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 
 **Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
 
+## Open questions
+
+- **Does the 49-byte key encoding earn its byte?** The version byte plus the `OP_CHECKSIG*` failure on 49-byte keys makes a SHRINCS key *in its tapscript encoding* fail closed in the wrong opcode. It does not cover a raw 48-byte SHRINCS key pushed with `OP_CHECKSIG`, which bip-bk-tapscript reads as a bk383 key; such a key is forgeable by a bk383 discrete-log breaker about half the time. Either way, wallet and descriptor discipline is what prevents the mistake. So does the partial protection, plus the parameter-set version byte, justify one byte per key? Alternatives:
+  - **(a)** bare 48-byte keys, relying on typed descriptors alone;
+  - **(b)** keep 49 bytes as specified;
+  - **(c)** close the gap in consensus by changing an elliptic-curve length instead, for example bk383 keys of 49 bytes. This gives up the spare-bit encoding's point of costing no extra byte.
+
 ## Backward compatibility
 
 - **Soft fork.** Scripts containing `OP_SUCCESS208`–`OP_SUCCESS210` are currently valid unconditionally; after activation they follow these rules.

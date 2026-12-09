@@ -123,7 +123,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 
 ## 5. Questions: decided and open
 
-**Decided:**
+**Decided:** (also 2026-12-09: final-stack rule, SHRINCS version byte 0x00, ctx `bitcoin/tapscript`)
 - **Q1. Depth-0:** no policy position. We don't do policy.
 - **Q2. 33-byte secp256k1:** no. Change for change's sake.
 - **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
@@ -156,6 +156,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
   - SHRINCS `ctx` = a short fixed ASCII string (draft: `bitcoin/tapscript`).
   - Hash type follows BIP342: no trailing byte means SIGHASH_DEFAULT; an explicit trailing byte must be non-zero. Lengths: bk383 96/97, bk511 128/129, SHRINCS *S*/*S*+1, where the indicator byte fixes *S*.
   - Empty, invalid, and unknown-version handling, and OP_CODESEPARATOR, all as BIP342. An unknown SHRINCS version is still charged against the budget.
+- **Q11. Is the 49-byte SHRINCS key worth its byte? (open)** It fails closed only for keys in their 49-byte form. A raw 48-byte SHRINCS key misused in `OP_CHECKSIG` is still read as bk383. Options: (a) bare 48 + typed descriptors; (b) keep 49; (c) move an EC length instead. Recorded in both BIPs.
 - **Q7. Staging — decided:** separate BIPs, each with its own deployment section marked TBD.
   - The 49-byte `OP_CHECKSIG` failure lives in the SHRINCS-opcode BIP, so it is in force whenever SHRINCS keys exist, whichever BIP deploys first.
 

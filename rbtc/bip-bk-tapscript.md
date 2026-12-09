@@ -82,7 +82,7 @@ Goal (2) covers scripts with a distinct key per check. A script that reuses one 
 
 **Why 49-byte keys are not bk keys.** 49 bytes is the length of SHRINCS public keys in tapscript (bip-checkshrincs): a version byte followed by the raw 48-byte SHRINCS key. `OP_CHECKSIG*` fails on every 49-byte key, so a SHRINCS key in its tapscript encoding, misused in `OP_CHECKSIG`, always fails closed.
 
-**Residual case.** A *raw* 48-byte SHRINCS public key, as SHRINCS key generation returns it, pushed with `OP_CHECKSIG`, is still read as a bk383 key. It decodes as a point about half the time, and is then forgeable by anyone able to compute bk383 discrete logarithms. Consensus cannot tell such bytes apart from a bk383 key. Wallets and descriptors must therefore carry SHRINCS keys only in their 49-byte form.
+**Residual case.** A *raw* 48-byte SHRINCS public key, as SHRINCS key generation returns it, pushed with `OP_CHECKSIG`, is still read as a bk383 key. It decodes as a point about half the time, and is then forgeable by anyone able to compute bk383 discrete logarithms. Consensus cannot tell such bytes apart from a bk383 key. Wallets and descriptors must therefore carry SHRINCS keys only in their 49-byte form. Whether the 49-byte encoding is worth its byte, given this gap, is an open question (bip-checkshrincs, Open questions).
 
 **Taproot.** In a P2TR output these keys add security only if the key path is also secure. Today the key path is secp256k1, and the output key cannot be larger than 32 bytes. Script-path keys still matter in P2TR:
 - they can be pre-positioned before a hypothetical future soft fork disables key-path spending;
