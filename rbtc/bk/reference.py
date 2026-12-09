@@ -212,6 +212,27 @@ def verify(C: Curve, msg: bytes, pubkey: bytes, sig: bytes) -> bool:
     return encode_point(C, R) == r
 
 
+def batch_verify(C: Curve, items, rng=None) -> bool:
+    """items: list of (pubkey, msg, sig). rng(n) returns an int in [1, n-1]."""
+    import secrets
+    rng = rng or (lambda n: 1 + secrets.randbelow(n - 1))
+    lhs = 0
+    rhs = None
+    for i, (pubkey, msg, sig) in enumerate(items):
+        if len(pubkey) != C.size or len(sig) != 2 * C.size:
+            return False
+        P = decode_point(C, pubkey)
+        R = decode_point(C, sig[: C.size])
+        s = int_from_bytes(sig[C.size :])
+        if P is None or R is None or s >= C.n:
+            return False
+        e = challenge(C, sig[: C.size], pubkey, msg)
+        a = 1 if i == 0 else rng(C.n)
+        lhs = (lhs + a * s) % C.n
+        rhs = point_add(C, rhs, point_add(C, point_mul(C, R, a), point_mul(C, P, a * e % C.n)))
+    return point_mul(C, G(C), lhs) == rhs
+
+
 # --- Parameter self-checks -----------------------------------------------------
 
 def check_curve(C: Curve) -> None:
@@ -233,7 +254,18 @@ def check_curve(C: Curve) -> None:
     assert 8 * C.size - C.bits == 1
 
 
+# RFC 9380 Appendix K.1 known-answer tests (expand_message_xmd, SHA-256).
+XMD_KAT_DST = b"QUUX-V01-CS02-with-expander-SHA256-128"
+XMD_KAT = [
+    (b"abc", 0x20, "d8ccab23b5985ccea865c6c97b6e5b8350e794e603b4b97902f53a8a0d605615"),
+    (b"abc", 0x80, "abba86a6129e366fc877aab32fc4ffc70120d8996c88aee2fe4b32d6c7b6437a647e6c3163d40b76a73cf6a5674ef1d890f95b664ee0afa5359a5c4e07985635bbecbac65d747d3d2da7ec2b8221b17b0ca9dc8a1ac1c07ea6a1e60583e2cb00058e77b7b72a298425cd1b941ad4ec65e8afc50303a22c0f99b0509b4c895f40"),
+]
+
+
 if __name__ == "__main__":
+    for msg, length, want in XMD_KAT:
+        assert expand_message_xmd(msg, XMD_KAT_DST, length).hex() == want
+    print("expand_message_xmd: RFC 9380 K.1 vectors pass")
     for C in CURVES:
         check_curve(C)
         print(f"{C.name}: parameters check out; nonce bytes = {nonce_len(C)}")

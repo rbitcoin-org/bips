@@ -47,6 +47,13 @@ for C in CURVES:
     # Make sure both pubkey parities appear among the valid vectors.
     parities = {pk[0] >> 7 for pk, _, _ in good}
     assert parities == {0, 1}, (C.name, parities)
+    r_parities = {sig[0] >> 7 for _, _, sig in good}
+    assert r_parities == {0, 1}, (C.name, "R parities", r_parities)
+    # Batch verification agrees with individual verification.
+    from reference import batch_verify
+    assert batch_verify(C, good)
+    pk_b, msg_b, sig_b = good[1]
+    assert not batch_verify(C, good[:1] + [(pk_b, msg_b + b"x", sig_b)] + good[2:])
     pk, msg, sig = good[1]
     e = b""
     top = 1 << 7

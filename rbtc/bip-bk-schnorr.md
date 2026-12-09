@@ -122,10 +122,11 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 
 **Why the challenge is 256 bits and not reduced mod *n*.**
 - 2<sup>256</sup> < *n* for both curves, so the 256-bit hash is already a uniformly distributed scalar in [0, 2<sup>256</sup>) and needs no reduction.
-- With key-prefixed challenges, generic forgery against a *t*-bit-challenge Schnorr scheme needs about 2<sup>*t*</sup> hash evaluations, not 2<sup>*t*/2</sup>. Collisions do not help an attacker who must also satisfy the group equation.
-- 2<sup>256</sup> is above both curves' Pollard rho cost (2<sup>190.5</sup> and 2<sup>254.5</sup>), so the challenge length does not cap the security level.
-- Keeping one SHA-256 compression for the challenge, rather than a wide hash, keeps verification fast with SHA-NI.
-- **Open for review:** a full-width challenge, *expand* to *N<sub>nonce</sub>* bytes reduced mod *n*, is the conservative alternative. It costs a few more compressions per verification.
+- **Fresh nonces.** When the signer picks *R* after the message is fixed, as in the default signing algorithm, generic forgery through the challenge needs about 2<sup>256</sup> work. Collisions do not help, because the challenge is key-prefixed and *R* is unpredictable.
+- **Nonces fixed before the message.** This is the case in MuSig2- or FROST-style preprocessing. There an attacker who controls the message can look for two messages with the same challenge, and SHA-256 collisions cost about 2<sup>128</sup>. A wider challenge built from SHA-256, such as `expand_message_xmd`, has the same 2<sup>128</sup> collision bound, so widening the challenge alone does not raise it.
+- **So the claim is limited:** these signatures match the 128-bit collision level Bitcoin already relies on everywhere. The sighash, the txid, and P2MR and Taproot Merkle roots are all SHA-256. The curves' larger groups raise the cost of discrete logarithms and key recovery, not of hash collisions.
+- One SHA-256 compression for the challenge keeps verification fast with SHA-NI.
+- **Open for review:** a full-width challenge (*expand* to *N<sub>nonce</sub>* bytes, reduced mod *n*). It removes any question about challenge length at the cost of a few compressions, but, as noted above, it does not change the collision bound.
 
 **Why the nonce derivation must be wide.**
 - BIP340 reduces a 256-bit hash mod a 256-bit *n*, which is nearly unbiased.
@@ -144,7 +145,9 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 
 - [bk/reference.py](bk/reference.py): reference implementation; pure Python, variable-time, not for production.
 - [bk/gen_vectors.py](bk/gen_vectors.py) generates [bk/test-vectors.csv](bk/test-vectors.csv): 15 vectors per curve.
-  - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, and empty, 1-byte, 32-byte and 100-byte messages.
+  - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
+  - The generator also checks that batch verification accepts the valid set and rejects it when one message is altered.
+  - `reference.py` checks `expand_message_xmd` against the RFC 9380 Appendix K.1 known-answer vectors.
   - Invalid cases:
     - a flipped public-key parity bit;
     - public-key *x* = *p*;

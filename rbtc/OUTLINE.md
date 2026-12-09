@@ -115,17 +115,11 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 
 ## 4. Curve naming
 
-`secpNNNk1` is SECG's (SEC 2) naming convention, so using it implies SECG standardization.
-The neighbouring numeric names are taken: M-383, Curve383187, E-382, M-511 (Aranha–Barreto–Pereira–Ricardini and others; see safecurves.cr.yp.to), plus P-384, P-521 and E-521. So we avoid bare `M-`, `E-`, `P-`, and `Curve` + number.
-
-| Candidate | Exact-phrase web search |
-|---|---|
-| `rbk383` / `rbk511` ("rbitcoin Koblitz") | no hits |
-| `Rearden383` / `Rearden511` | no hits |
-
-That is a collision search only, not trademark clearance. "Rearden" is a mark the project already uses; check before adopting it.
-
-`curves-spec.md` in this directory still says secp383k1/secp511k1 and will be renamed once a name is chosen.
+**Decided: bk383 and bk511.**
+- `secpNNNk1` is SECG's convention, so we don't use it.
+- The neighbouring numeric names are taken (M-383, Curve383187, E-382, M-511, P-384, P-521, E-521).
+- Exact-phrase searches for "bk383"/"bk511" found nothing; the nearest name is the unrelated BLS383.
+- This is a collision search, not trademark clearance.
 
 ## 5. Questions: decided and open
 
@@ -151,12 +145,20 @@ That is a collision search only, not trademark clearance. "Rearden" is a mark th
 - The high EC costs bound worst-case block validation time.
 - "1 free": the first such check per input is not charged? To be confirmed.
 
+**Still open:**
+- **Q5. Curve comparison for the Rationale.** Finney-512 (Roasbeef/finneycurves), the roasbeef and calle secp256k1 "expansions" (Delving #76), P-521, Ed448/decaf448.
+- **Q6. Sighash and SHRINCS binding** (needed for the tapscript and SHRINCS-opcode BIPs):
+  - message = BIP 341/342 tapscript sighash;
+  - `ctx` string for SHRINCS;
+  - trailing hash-type byte: SHRINCS's indicator byte fixes the length, so the extra byte is unambiguous; for bk signatures, 96/97 and 128/129 bytes as in BIP342;
+  - whether SIGHASH_DEFAULT stays for new key types.
+- **Q7. Staging.** `OP_CHECKSHRINCS*` + P2MR first, curve key types separately, or all at once.
+
 ## 6. Steps
 
 1. ~~Fork~~ done: `rbitcoin-org/bips`, branch `rbtc/pq-outline`, `upstream` = bitcoin/bips.
 2. **Deep review notes** (`rbtc/review/`):
-   - CHECKSIGMUX at a pinned commit (so far known only from an agent summary);
-   - Delving 3338 posts 21–93 (unread; they may already cover element size);
+   - ~~CHECKSIGMUX pinned `b94dcc30`~~ and ~~Delving 3338 posts 21–93~~: done (§7);
    - Tripwire mailing-list post; Delving 3288 and 3454; Finney curves.
 3. **Decide A vs B, then Q1–Q10.**
 4. **Draft BIPs** (Design B shape):

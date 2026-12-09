@@ -133,7 +133,7 @@ Every point except infinity has exactly one encoding, and every *L*-byte string 
 
 | Property | bk383 | bk511 |
 |---|---|---|
-| *p*, *n* prime | proven (ECPP certificates) | proven (ECPP certificates) |
+| *p*, *n* prime | proven (ECPP certificates; to be published with this BIP) | proven (ECPP certificates; to be published with this BIP) |
 | Cofactor | 1 | 1 |
 | Pollard rho (with order-6 automorphisms) | 2<sup>190.53</sup> | 2<sup>254.53</sup> |
 | Quadratic twist | 3 · (382-bit prime), rho 2<sup>190.53</sup> | 3 · (510-bit prime), rho 2<sup>254.53</sup> |
