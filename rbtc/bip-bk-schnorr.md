@@ -95,7 +95,7 @@ Inputs:
 7. Fail if *encode_point(R')* ≠ *r*.
 8. Succeed.
 
-Step 3 is implied by step 7. It is kept so that malformed signatures are rejected before any scalar multiplication.
+Step 3 is implied by steps 6 and 7: *encode_point* of a point is always a valid encoding. An implementation may skip step 3 and save a square root, provided it keeps the infinity check in step 6. Without step 3, that check is the only thing that rejects *r* = 0<sup>*L*</sup> with *s* = *e*·*d*, because the point at infinity has no encoding and must not be compared as all zeros. A test vector covers this case. Batch verification needs *decode_point(r)*, so it keeps step 3.
 
 ### Batch verification
 
@@ -144,7 +144,7 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 ## Test vectors and reference implementation
 
 - [bk/reference.py](bk/reference.py): reference implementation; pure Python, variable-time, not for production.
-- [bk/gen_vectors.py](bk/gen_vectors.py) generates [bk/test-vectors.csv](bk/test-vectors.csv): 15 vectors per curve.
+- [bk/gen_vectors.py](bk/gen_vectors.py) generates [bk/test-vectors.csv](bk/test-vectors.csv): 16 vectors per curve.
   - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
   - The generator also checks that batch verification accepts the valid set and rejects it when one message is altered.
   - `reference.py` checks `expand_message_xmd` against the RFC 9380 Appendix K.1 known-answer vectors.
@@ -159,7 +159,8 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
     - *R* *x* = *p*;
     - *s* + *n*;
     - *s* = *n*;
-    - a truncated signature.
+    - a truncated signature;
+    - *r* = 0<sup>*L*</sup> with *s* = *e*·*d*, which makes *R'* the point at infinity.
 
 ## Acknowledgements
 

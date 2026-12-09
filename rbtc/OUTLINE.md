@@ -127,6 +127,10 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 - **Q1. Depth-0:** no policy position. We don't do policy.
 - **Q2. 33-byte secp256k1:** no. Change for change's sake.
 - **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
+  - **First measurement** (2026-12-09, libbkcurves `c1bec68`, portable C, one x86-64 machine): key parse plus verify is 2.57× BIP 340 for bk383 (weight ≈ 128) and 4.81× for bk511 (weight ≈ 240).
+    - bk383 fits under its n-of-n ceiling of 147.
+    - bk511 is over its ceiling of 195. The next step is 8×64 limbs with mulx/adx.
+    - Results from more machines are being collected with `bk/bench.sh`.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
 - **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
   - challenge and nonce both use `hash_to_scalar`: L bytes of RFC 9380 `expand_message_xmd`/SHA-256, top bit masked, reduced mod n;

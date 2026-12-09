@@ -1,6 +1,6 @@
 # libbkcurves: implementation plan
 
-Status: plan, 2026-12-09. Goal: libsecp256k1-grade C implementations of bk383 and bk511 Schnorr signatures (`bip-bk-curves.md`, `bip-bk-schnorr.md`).
+Status: milestone 1 done (2026-12-09, libbkcurves `main`); milestone 2 not started. Goal: libsecp256k1-grade C implementations of bk383 and bk511 Schnorr signatures (`bip-bk-curves.md`, `bip-bk-schnorr.md`).
 - **Milestone 1** gives verification and same-machine benchmarks. That unblocks the validation weights (OUTLINE Q4/Q10).
 - **Milestone 2** gives constant-time signing.
 
@@ -18,12 +18,15 @@ Status: plan, 2026-12-09. Goal: libsecp256k1-grade C implementations of bk383 an
   - The bot token cannot create forks or repositories, so a human creates the empty repo.
   - Commit authorship follows our usual setup.
 
-### Two curves in one tree
+### Two curves in one tree (as built)
 
-- **Build:** `src/bk383.c` and `src/bk511.c` each set `BK_CURVE` (383 or 511), include `curves/bk<NNN>.h` (constants and widths), and then include the shared implementation, as `secp256k1.c` does today. Internal functions are `static`, so the two translation units never collide. Internal names keep upstream's `secp256k1_*` prefix to keep the upstream diff small.
-- **Public API:** prefixed `bk383_*` and `bk511_*`, in `include/bk383.h` and `include/bk511.h` (context, keypair, pubkey parse/serialize, Schnorr sign/verify). One `libbkcurves` holds both.
-- **Code written per width:** the field (`field_8x52` for bk383, `field_10x52` for bk511) and the scalar (`scalar_6x64` and `scalar_8x64`). These are the performance-critical, hand-unrolled layers, and each needs its own limb-bounds argument.
-- **Code written once**, parameterized by the curve header (bit widths, limb counts, `WNAF_BITS`, `COMB_RANGE`, constants): `modinv64` (limb count as a parameter), group, ecmult, ecmult_gen, the Schnorr module.
+- **Layout:** upstream v0.8.0 stays unmodified at the repository root. Everything bk lives in `bk/`: copies of the upstream files it adapts, beside upstream, so each adapted file diffs against its upstream original. Unchanged upstream files (`hash_impl.h`, `util.h`) are used in place from `../src`.
+- **Build:** `bk/src/bk383.c` and `bk/src/bk511.c` each set `BK_CURVE` and include `bk_impl.h`, which pulls in `curves/bk<NNN>.h` and the shared implementation. Internal functions are `static` and keep upstream's `secp256k1_*` names, so the two objects never collide and export only the API. A plain `Makefile` builds everything; there is no autotools or CMake for `bk/`.
+- **Public API (milestone 1):** `bk383_init`, `bk383_pubkey_parse`, `bk383_schnorr_verify`, and the same for bk511, in `bk/include/bk383.h` and `bk511.h`. Contexts, keypairs and signing come with milestone 2.
+- **Field:** one generic radix-2<sup>R</sup> implementation with N limbs: 7×55 for bk383 and 9×57 for bk511 (also 5×52 for secp256k1, as a calibration point). The magnitude rules are upstream's. `tools/gen_curve.py` generates mul/sqr as straight-line C following upstream's 5×52 schedule, and a Python bound model checks every accumulator against 2<sup>128</sup>. At 5×52 the generic code matches upstream mul to 0.5%.
+- **Scalar:** one generic implementation with N 64-bit words (6 and 8). It reduces through three folds by 2<sup>BITS</sup> − *n*.
+- **Written once**, sized by the generated curve header: `modinv64` (var-time only, 7 / 9 limbs), group, ecmult, Schnorr verify.
+- **Generator tables:** built at `init` (about 50 ms) rather than precomputed. Window 15 by default, `ECMULT_WINDOW_SIZE` to change it.
 - **Kept:** SHA-256 only. The `hash_impl` changes in callebtc (SHA-512) do not apply, because our Schnorr is SHA-256 / `expand_message_xmd`.
 - **Non-goals:** ECDSA, recovery, ellswift, MuSig2, ECDH, silent payments. Their modules are deleted. `extrakeys` is replaced, since our keys are full points with parity. MuSig2/FROST can follow later.
 
@@ -63,7 +66,23 @@ We diffed callebtc/secp384k1 against v0.8.0 after normalizing the `secp384k1`→
 
 Each step names the test that fails first. `reference.py` is the oracle. Extend `gen_vectors.py` to emit field, scalar, point, and *k*·*P* vectors per curve as `.h` test tables.
 
-### Milestone 1: verification and benchmarks
+### Milestone 1: verification and benchmarks (done)
+
+The steps below are the original plan. As built:
+- Steps 2–3 use the generic 7×55 / 9×57 field described above, not 8×52 / 10×52.
+- The fiat-crypto spike was not done.
+- Step 6 builds the tables at runtime.
+- Step 8 is `bk/bench.sh`, documented in `bk/BENCHMARKING.md`.
+
+Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify per signature):
+
+| | µs | ratio | weight (50×) | n-of-n ceiling |
+|---|---|---|---|---|
+| secp256k1 BIP 340 | 27.0 | 1.00 | 50 | |
+| bk383 | 69.4 | 2.57 | 128 | 147 |
+| bk511 | 129.8 | 4.81 | 240 | 195 (over) |
+
+bk511 is over its ceiling. The field accounts for it: a bk511 mul costs 2.5× a secp256k1 mul, and a scalar multiplication needs twice as many doublings. The fix to try is step 13 (8×64 saturated limbs with mulx/adx), pulled into milestone 1.5.
 
 1. **Repo and skeleton.** v0.8.0 history plus a commit deleting the non-goal modules. Add `src/bk383.c`, `src/bk511.c`, `curves/*.h`, and the public headers.
    - *Red:* `bk383_context_create` exists and the test binary for both curves builds.

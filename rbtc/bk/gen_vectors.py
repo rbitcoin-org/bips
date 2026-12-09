@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate test-vectors.csv for bk383 / bk511 Schnorr signatures."""
 import csv, hashlib, sys
-from reference import CURVES, pubkey_gen, sign, verify, encode_point, decode_point, bytes_from_int, int_from_bytes, G, point_mul
+from reference import CURVES, challenge, pubkey_gen, sign, verify, encode_point, decode_point, bytes_from_int, int_from_bytes, G, point_mul
 
 def det(label: str, n: int) -> bytes:
     out = b""
@@ -68,6 +68,11 @@ for C in CURVES:
     add(e, pk, e, msg, sig[:L] + bytes_from_int(C, s + C.n), False, "s + n (same s mod n)")
     add(e, pk, e, msg, sig[:L] + bytes_from_int(C, C.n), False, "s = n")
     add(e, pk, e, msg, sig[:-1], False, "signature one byte short")
+    # r = 0^L and s = e*d make R' the point at infinity. Step 3 rejects it, and
+    # so does step 6 in an implementation that skips step 3.
+    pk0, msg0, _ = good[0]
+    s0 = challenge(C, bytes(L), pk0, msg0) * 3 % C.n
+    add(e, pk0, e, msg0, bytes(L) + bytes_from_int(C, s0), False, "R' at infinity (r = 0, s = e*d)")
 
 w = csv.writer(sys.stdout, lineterminator="\n")
 w.writerow(["curve", "index", "secret key", "public key", "aux_rand", "message", "signature", "verification result", "comment"])
