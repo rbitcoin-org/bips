@@ -131,11 +131,6 @@ def decode_point(C: Curve, b: bytes) -> Point:
 
 # --- Hashing -------------------------------------------------------------------
 
-def tagged_hash(tag: str, msg: bytes) -> bytes:
-    th = hashlib.sha256(tag.encode()).digest()
-    return hashlib.sha256(th + th + msg).digest()
-
-
 def expand_message_xmd(msg: bytes, dst: bytes, length: int) -> bytes:
     """RFC 9380 section 5.3.1 with SHA-256."""
     b_in_bytes, s_in_bytes = 32, 64
@@ -152,14 +147,18 @@ def expand_message_xmd(msg: bytes, dst: bytes, length: int) -> bytes:
     return b"".join(b)[:length]
 
 
-def nonce_len(C: Curve) -> int:
-    # ceil((bits(n) + 128) / 8): reduction bias below 2^-128.
-    return -(-(C.bits + 128) // 8)
+def hash_to_scalar(C: Curve, tag: str, msg: bytes) -> int:
+    """L bytes of expand_message_xmd, top bit masked to bitlen(n) bits, reduced mod n.
+
+    n is within 2^193 (bk383) / 2^256 (bk511) of 2^bits, so the reduction bias is
+    below 2^-190 / 2^-255.
+    """
+    v = int_from_bytes(expand_message_xmd(msg, (C.name + "/" + tag).encode(), C.size))
+    return (v & ((1 << C.bits) - 1)) % C.n
 
 
 def challenge(C: Curve, r: bytes, pk: bytes, msg: bytes) -> int:
-    # 256-bit challenge used directly: 2^256 < n, so no reduction and no bias.
-    return int_from_bytes(tagged_hash(C.name + "/challenge", r + pk + msg))
+    return hash_to_scalar(C, "challenge", r + pk + msg)
 
 
 # --- Keys and signatures -------------------------------------------------------
@@ -181,8 +180,7 @@ def sign(C: Curve, msg: bytes, seckey: bytes, aux_rand: bytes) -> bytes:
     pk = encode_point(C, P)
     mask = expand_message_xmd(aux_rand, (C.name + "/aux").encode(), C.size)
     t = bytes(a ^ b for a, b in zip(seckey, mask))
-    rand = expand_message_xmd(t + pk + msg, (C.name + "/nonce").encode(), nonce_len(C))
-    k = int_from_bytes(rand) % C.n
+    k = hash_to_scalar(C, "nonce", t + pk + msg)
     if k == 0:
         raise RuntimeError("nonce is zero")
     R = point_mul(C, G(C), k)
@@ -268,4 +266,4 @@ if __name__ == "__main__":
     print("expand_message_xmd: RFC 9380 K.1 vectors pass")
     for C in CURVES:
         check_curve(C)
-        print(f"{C.name}: parameters check out; nonce bytes = {nonce_len(C)}")
+        print(f"{C.name}: parameters check out")

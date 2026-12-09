@@ -129,9 +129,9 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 - **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
 - **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
-  - nonces are wide, via RFC 9380 `expand_message_xmd`/SHA-256, at bitlen(n) + 128 bits;
-  - the challenge is an unreduced 256-bit tagged SHA-256, since 2^256 < n.
-  - Open for reviewers: a full-width challenge as the conservative alternative.
+  - challenge and nonce both use `hash_to_scalar`: L bytes of RFC 9380 `expand_message_xmd`/SHA-256, top bit masked, reduced mod n;
+  - **reduce, not grind** (user, 2026-12-09): the bias is 2^-190 (bk383) / 2^-255 (bk511), and a grinding retry branch could never be tested;
+  - **SHA-256 only** (user, 2026-12-09): this accepts a 2^128 collision bound, the same as the sighash, txid, and Merkle roots.
 
 **Q10. Validation cost.** Applies to all new checks. Starting points, to be revised by benchmarks:
 

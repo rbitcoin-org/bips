@@ -14,8 +14,7 @@
 This document specifies Schnorr signatures over the bk383 and bk511 curves (see [bip-bk-curves](bip-bk-curves.md)). The design follows BIP340 closely, with four differences:
 
 - **Full points with parity.** Public keys and nonce points are encoded as full points, with the *y* parity in each curve's spare top bit. There is no implicit-even-*y* convention.
-- **Wide nonce derivation.** Nonces are reduced from at least bitlen(*n*) + 128 bits of hash output, using RFC 9380's `expand_message_xmd` with SHA-256.
-- **Unreduced 256-bit challenge.** The challenge is a 256-bit tagged SHA-256 hash, used as an integer without reduction. 2<sup>256</sup> is below both group orders.
+- **Full-width hashing to scalars.** The challenge and the nonce are full-width scalars: *L* bytes of RFC 9380's `expand_message_xmd` with SHA-256, masked to bitlen(*n*) bits and reduced mod *n*. SHA-256 remains the only hash function.
 - **Arbitrary-length messages.**
 
 | | bk383 | bk511 |
@@ -31,7 +30,7 @@ How these signatures are used in transactions (opcodes, key lengths, sighash, va
 See bip-bk-curves for why the curves exist.
 
 This scheme reuses as much of BIP340 as possible:
-- tagged hashes;
+- domain-separated hashing (RFC 9380 DSTs in place of BIP340's tagged hashes);
 - auxiliary randomness mixed into nonce derivation;
 - batch verifiability;
 - strong unforgeability;
@@ -47,9 +46,8 @@ All notation of bip-bk-curves applies. In addition:
 
 - `C` is one of bk383 or bk511, and *name* is its tag prefix: `BK383` or `BK511`.
 - `||` is byte-string concatenation, and ⊕ is bytewise XOR.
-- *hash<sub>tag</sub>(x)* is BIP340's tagged hash: SHA256(SHA256(*tag*) || SHA256(*tag*) || *x*).
-- *expand(msg, DST, len)* is `expand_message_xmd` from RFC 9380 section 5.3.1, instantiated with SHA-256.
-- *N<sub>nonce</sub>* = ⌈(bitlen(*n*) + 128) / 8⌉, which is 64 for bk383 and 80 for bk511.
+- *expand(msg, DST, len)* is `expand_message_xmd` from RFC 9380 section 5.3.1, instantiated with SHA-256. DSTs are ASCII strings.
+- *hash_to_scalar(tag, x)* = (*int(expand(x, name || "/" || tag, L))* mod 2<sup>bitlen(*n*)</sup>) mod *n*. That is, the top bit of the *L*-byte output is cleared before reduction.
 
 ### Public key generation
 
@@ -70,13 +68,12 @@ Inputs:
 1. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
 2. Let *P* = *d·G* and *pk* = *encode_point(P)*.
 3. Let *t* = *sk* ⊕ *expand(a, name || "/aux", L)*.
-4. Let *rand* = *expand(t || pk || m, name || "/nonce", N<sub>nonce</sub>)*.
-5. Let *k* = *int(rand)* mod *n*. Fail if *k* = 0.
-6. Let *R* = *k·G* and *r* = *encode_point(R)*.
-7. Let *e* = *int(hash<sub>name || "/challenge"</sub>(r || pk || m))*.
-8. Let *sig* = *r* || *bytes((k + e·d) mod n)*.
-9. If *Verify(pk, m, sig)* fails, abort.
-10. Return *sig*.
+4. Let *k* = *hash_to_scalar("nonce", t || pk || m)*. Fail if *k* = 0.
+5. Let *R* = *k·G* and *r* = *encode_point(R)*.
+6. Let *e* = *hash_to_scalar("challenge", r || pk || m)*.
+7. Let *sig* = *r* || *bytes((k + e·d) mod n)*.
+8. If *Verify(pk, m, sig)* fails, abort.
+9. Return *sig*.
 
 As in BIP340:
 - the auxiliary data should be fresh randomness where available, and all-zero is acceptable otherwise;
@@ -93,7 +90,7 @@ Inputs:
 2. Let *P* = *decode_point(pk)*. Fail if decoding fails.
 3. Let *r* = *sig*[0:*L*]. Fail if *decode_point(r)* fails.
 4. Let *s* = *int(sig*[*L*:2*L*]). Fail if *s* ≥ *n*.
-5. Let *e* = *int(hash<sub>name || "/challenge"</sub>(r || pk || m))*.
+5. Let *e* = *hash_to_scalar("challenge", r || pk || m)*.
 6. Let *R'* = *s·G* − *e·P*. Fail if *R'* is the point at infinity.
 7. Fail if *encode_point(R')* ≠ *r*.
 8. Succeed.
@@ -120,20 +117,23 @@ Because *R<sub>i</sub>* is a full point, decoding it needs no parity convention.
 
 Verification still needs the affine *y* of *R'*, as BIP340 does, to compare parity.
 
-**Why the challenge is 256 bits and not reduced mod *n*.**
-- 2<sup>256</sup> < *n* for both curves, so the 256-bit hash is already a uniformly distributed scalar in [0, 2<sup>256</sup>) and needs no reduction.
-- **Fresh nonces.** When the signer picks *R* after the message is fixed, as in the default signing algorithm, generic forgery through the challenge needs about 2<sup>256</sup> work. Collisions do not help, because the challenge is key-prefixed and *R* is unpredictable.
-- **Nonces fixed before the message.** This is the case in MuSig2- or FROST-style preprocessing. There an attacker who controls the message can look for two messages with the same challenge, and SHA-256 collisions cost about 2<sup>128</sup>. A wider challenge built from SHA-256, such as `expand_message_xmd`, has the same 2<sup>128</sup> collision bound, so widening the challenge alone does not raise it.
-- **So the claim is limited:** these signatures match the 128-bit collision level Bitcoin already relies on everywhere. The sighash, the txid, and P2MR and Taproot Merkle roots are all SHA-256. The curves' larger groups raise the cost of discrete logarithms and key recovery, not of hash collisions.
-- One SHA-256 compression for the challenge keeps verification fast with SHA-NI.
-- **Open for review:** a full-width challenge (*expand* to *N<sub>nonce</sub>* bytes, reduced mod *n*). It removes any question about challenge length at the cost of a few compressions, but, as noted above, it does not change the collision bound.
+**Why hash to full-width scalars.**
+- A 256-bit challenge would cover only a 2<sup>−127</sup> or 2<sup>−255</sup> fraction of the scalar space. No attack is known that exploits that, but it leaves an unanalyzed structure: challenges that are tiny relative to *n*. Full-width challenges remove the question at the cost of a few SHA-256 compressions per verification.
+- **Nonces must be full-width.** A 256-bit nonce would leave the top 127 or 255 bits of *k* at zero, and lattice attacks recover *d* from a handful of signatures with nonces that biased.
 
-**Why the nonce derivation must be wide.**
-- BIP340 reduces a 256-bit hash mod a 256-bit *n*, which is nearly unbiased.
-- Here, a 256-bit nonce would leave the top 127 or 255 bits of *k* at zero. A 384-bit or 512-bit hash reduced mod *n* ≈ 2<sup>383</sup> or 2<sup>511</sup> would give some residues twice the probability of others.
-- Either bias is fatal: lattice attacks recover *d* from a handful of signatures with biased nonces.
-- Taking bitlen(*n*) + 128 bits before reduction bounds the statistical distance from uniform by 2<sup>−128</sup>.
-- `expand_message_xmd` is a standardized, SHA-256-only construction for exactly this purpose.
+**Why masking and reducing is enough.**
+- Both group orders lie just below a power of two: 2<sup>383</sup> − *n* ≈ 2<sup>192.5</sup> and 2<sup>511</sup> − *n* ≈ 2<sup>255.2</sup>.
+- A uniform bitlen(*n*)-bit value reduced mod *n* is therefore within statistical distance 2<sup>−190.5</sup> (bk383) or 2<sup>−255.8</sup> (bk511) of uniform. That is far smaller than the 2<sup>−128</sup>-scale bias BIP340 accepts on secp256k1, and far below anything a lattice attack can use.
+- **Masking matters.** Without it, reducing the full 8*L*-bit output (one bit wider than *n*) would make roughly half of all residues twice as likely.
+- **Why not rejection sampling.** Re-hashing until the value is below *n* would be exactly uniform. But the retry branch is reached with probability 2<sup>−190</sup>, so no test vector can ever exercise it. That would put an untestable branch into consensus verification for no measurable gain.
+
+**Why SHA-256 only.**
+- Bitcoin consensus hashes with SHA-256 throughout. Adding SHA-384 or SHA-512 would add a primitive to consensus, to implementations, and to hardware signers.
+- **The cost is the collision bound.** Any SHA-256-based challenge has a 2<sup>128</sup> collision bound, however wide its output.
+  - That matters where *R* is fixed before the message, as in MuSig2- or FROST-style preprocessing. There an attacker who controls the message can look for two messages with equal challenges.
+  - In Bitcoin transactions the message is itself a SHA-256 sighash, and txids and Merkle roots are SHA-256. Transaction-level collisions are therefore already bounded at 2<sup>128</sup>, and a wider hash in the challenge alone would not raise that.
+- **The resulting claim is limited:** these curves raise the cost of discrete logarithms and key recovery to 2<sup>190</sup>–2<sup>254</sup>, while hash-collision security stays at Bitcoin's existing 2<sup>128</sup>.
+- `expand_message_xmd` is the standardized SHA-256 construction for wide uniform output. It hashes the message once, and its fixed 64-byte zero prefix can be precomputed as a midstate.
 
 **Why masking with *expand* rather than a single tagged hash.** BIP340 XORs a 32-byte hash of the auxiliary data into a 32-byte key. Here the key is 48 or 64 bytes, and *expand* produces a full-length mask without repeating bytes.
 
@@ -148,6 +148,7 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
   - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
   - The generator also checks that batch verification accepts the valid set and rejects it when one message is altered.
   - `reference.py` checks `expand_message_xmd` against the RFC 9380 Appendix K.1 known-answer vectors.
+  - No vector exercises a masked hash value ≥ *n*. One occurs with probability about 2<sup>−190</sup>, so none can be constructed.
   - Invalid cases:
     - a flipped public-key parity bit;
     - public-key *x* = *p*;
