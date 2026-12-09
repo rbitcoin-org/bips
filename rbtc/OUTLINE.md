@@ -129,7 +129,11 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 - **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
   - **First measurement** (2026-12-09, libbkcurves `c1bec68`, portable C, one x86-64 machine): key parse plus verify is 2.57× BIP 340 for bk383 (weight ≈ 128) and 4.81× for bk511 (weight ≈ 240).
     - bk383 fits under its n-of-n ceiling of 147.
-    - bk511 is over its ceiling of 195. The next step is 8×64 limbs with mulx/adx.
+    - bk511 (portable C, 9×57) is over its ceiling of 195.
+  - **With x86-64 assembly** (2026-12-09, libbkcurves `8444c01`): 8×64 words with mulx/adcx/adox bring bk511 to 3.55–3.68× (weight ≈ 177–184), about 6% under the ceiling.
+    - That holds only on x86-64 CPUs with BMI2/ADX, on one CPU and one compiler so far.
+    - Portable C stays at ~4.7–4.8× (≈ 235–240). ARM64 is unmeasured.
+    - **Open decision:** may a consensus weight rest on an assembly-only speed? If not, bk511 needs a higher ceiling or a different role.
     - Results from more machines are being collected with `bk/bench.sh`.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
 - **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
