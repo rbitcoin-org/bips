@@ -96,10 +96,10 @@ Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify pe
   - Operand scanning ("rows") replaced it: mul 36.9 ns and sqr 28.3 ns on Neoverse-N2, against 47–52 / 33–34 ns for 9×57 C.
   - Rare carries (the final fold, ~2^-9) branch to an out-of-line ripple; inputs are public.
   - The small ops (add, negate, half, `mul_int`) in assembly are worth 8–25 µs per verify on N2.
-  - Whole verify: 3.65× on Neoverse-V3, 4.01–4.09× on Neoverse-N2; Apple M1 (virtual) too noisy to place (3.6–5.9×).
+  - Whole verify: 3.65× on Neoverse-V3, 3.93× (clang) and 4.09× (gcc) on Neoverse-N2; Apple M1 (virtual) too noisy to place (3.6–5.9×).
   - Neoverse-N2 is flag-bound: about one consumed carry-flag write per cycle, which caps operand scanning.
   - Tried and dropped (lab branch `lab/arm64`): comba with two accumulators, Karatsuba, split halves, batched umulh, a one-chain madd reduction, a 9×57 asm port, NEON.
-- **Open:** the weight is a consensus number. The assembly path clears the 195 ceiling on Intel (~6% margin), AMD Zen 4 (~2%) and Neoverse-V3 (~6%), but not on Neoverse-N2 (3–5% over). Portable C clears it nowhere.
+- **Open:** the weight is a consensus number. The assembly path clears the 195 ceiling on Intel (~6% margin), AMD Zen 4 (~2%) and Neoverse-V3 (~6%), but not on Neoverse-N2 (1–5% over) or Intel Xeon 6975P-C (4.15×, ~6% over). Portable C clears it nowhere.
 
 1. **Repo and skeleton.** v0.8.0 history plus a commit deleting the non-goal modules. Add `src/bk383.c`, `src/bk511.c`, `curves/*.h`, and the public headers.
    - *Red:* `bk383_context_create` exists and the test binary for both curves builds.

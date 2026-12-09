@@ -132,10 +132,11 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
     - bk511 (portable C, 9×57) is over its ceiling of 195.
   - **With x86-64 assembly** (2026-12-09, libbkcurves `8444c01`): 8×64 words with mulx/adcx/adox bring bk511 to 3.55–3.68× (weight ≈ 177–184), about 6% under the ceiling.
     - That holds only on x86-64 CPUs with BMI2/ADX. On AMD Zen 4 (GitHub runner, gcc 13) it is 3.83× (≈ 191), a ~2% margin.
+    - On Intel Xeon 6975P-C (GitHub runner, gcc, libbkcurves `5288f54`) it is 4.15× (≈ 207), over the ceiling; 9×57 C there is 4.49×.
     - Portable C stays at ~4.7–5.1× (≈ 235–254).
     - **ARM64** (GitHub runners, libbkcurves `5288f54`, operand-scanning AArch64 assembly):
       - Neoverse-V3 (clang): 3.65× (≈ 183), under the ceiling.
-      - Neoverse-N2: 4.01× (≈ 201) with clang, 4.09× (≈ 205) with gcc, ~3–5% over.
+      - Neoverse-N2: 3.93× (≈ 197) with clang, 4.09× (≈ 205) with gcc, ~1–5% over.
       - Apple M1 (virtual): 3.6–5.9× across runs of the same build; the VM is too noisy to place.
       - Portable 9×57 C: 4.84× (≈ 242) on V3, 5.26× (≈ 263) on N2.
       - Optimization stopped here: Karatsuba, batched umulh, a one-chain madd reduction, NEON and a 9×57 asm port all measured no better.
