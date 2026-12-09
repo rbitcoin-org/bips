@@ -52,11 +52,11 @@ the SHRINCS draft (`SHRINCS/shrincs-bip` @ f6ec72b), and BIP 360 (P2MR).
   | 32 | BIP340 secp256k1 (unchanged) |
   | 33 | open (Q2: full-point secp256k1?) |
   | 48 | bk383 Schnorr; signature 96 B (+1 hash type) |
-  | **49** | **fail.** This is the SHRINCS key length, so a SHRINCS key misused here always fails closed and is never forgeable |
+  | **49** | **fail.** This is the SHRINCS key length, so a SHRINCS key in its 49-byte form misused here always fails closed. A *raw* 48-byte SHRINCS key would still be read as bk383; wallets must only carry the 49-byte form |
   | 64 | bk511 Schnorr; signature 128 B (+1 hash type) |
   | other | unknown key type, succeeds (BIP342 upgrade hook, unchanged) |
 
-  An invalid point encoding at 48 or 64 bytes fails the script. Each curve's per-signature budget cost is set by benchmark (Q4); charging more than 50 is a tightening.
+  An invalid point encoding at 48 or 64 bytes fails the script when the signature is non-empty (as for 32-byte keys in BIP342). Each curve's per-signature budget cost is set by benchmark (Q4); charging more than 50 is a tightening.
 - **SHRINCS opcodes** from `OP_SUCCESSx`: `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, `OP_CHECKSHRINCSADD`.
   - The key is **49 bytes**: 1 version byte followed by the 48-byte SHRINCS public key (`pk_seed‖sl_root‖sf_root`).
   - The version byte names the SHRINCS parameter set. It does not carry `sf_structure`, because verification needs none: the signature's indicator byte gives the leaf height.
@@ -145,8 +145,9 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 - The high EC costs bound worst-case block validation time.
 - **"1 free" is not literal.** BIP342 makes the first secp256k1 check free by adding 50 to every input's budget (50 + witness size), not by exempting the first check. Before the existing tapscript budget, every new check is charged.
   - **Goal (TODO):** a cost per check that never exhausts n-of-n multisig and is fair according to benchmarks.
-  - n-of-n bk511 adds about 196 budget bytes per key (129-byte signature plus its length byte, and the 66-byte push-and-check in the script). So ≤ 195 never runs out; the user floated 195.
-  - bk383 adds about 148 bytes per key and SHRINCS about 600, so 100 and 500 never run out.
+  - An n-of-n bk511 script adds exactly 195 budget bytes per key with SIGHASH_DEFAULT (128-byte signature, 1-byte length, 66-byte push and opcode). So 195 is the ceiling, with no margin; the user floated 195.
+  - bk383 adds 147 per key and SHRINCS ≥ 603, so 100 and 500 never run out.
+  - This covers distinct keys only. Key reuse through `OP_DUP` can exhaust the bk budgets; BIP342's 50 was sized to survive even reuse.
 
 **Still open:**
 - **Q5. Curve comparison:** mostly done in `bip-bk-curves.md` Rationale (P-521, Roasbeef secp512k1, b=7-fixed variants, brainpool, Ed448). Still to do: confirm Roasbeef/finneycurves "Finney-512" is the same curve as secp512k1; check calle's curves (Delving #76) and decaf448.

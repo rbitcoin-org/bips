@@ -38,7 +38,7 @@ The rules below replace BIP342's *Rules for signature opcodes* for public keys o
 | Public key size | Key type | key_version | Signature sizes (without / with hash_type) | Validation weight per check |
 |---|---|---|---|---|
 | 48 bytes | bk383 | 0x01 | 96 / 97 | 100 (provisional) |
-| 64 bytes | bk511 | 0x02 | 128 / 129 | 200 (provisional) |
+| 64 bytes | bk511 | 0x02 | 128 / 129 | ≤ 195 (provisional) |
 
 ### Signature opcodes
 
@@ -60,7 +60,9 @@ The weights are provisional. They will be set from benchmarks of constant-time, 
 1. The worst-case block validation time must not rise beyond today's.
 2. An *n*-of-*n* script of a single key type must never exhaust its input's budget.
 
-For (2), each additional bk511 check adds about 196 bytes of witness and script (a 129-byte signature with its length byte, and a 66-byte key push and opcode). So any weight up to 195 satisfies it. For bk383, the figure is about 148.
+For (2), each additional bk511 check with a SIGHASH_DEFAULT signature adds exactly 195 bytes to the witness: the 128-byte signature, its 1-byte length, and the 66-byte key push and opcode in the script. Any weight up to 195 satisfies (2); 195 is the ceiling, with no margin. For bk383 the figure is 147, so 100 satisfies it.
+
+Goal (2) covers scripts with a distinct key per check. A script that reuses one key for many checks (for example, through `OP_DUP`) adds only the signature and a couple of opcodes per check, and can exhaust the budget. BIP342 instead sized 50 below a lone 64-byte signature, so that even key reuse never exhausts the budget. These weights cannot do that without undercharging verification.
 
 ## Rationale
 
@@ -78,9 +80,9 @@ For (2), each additional bk511 check adds about 196 bytes of witness and script 
 
 **Why 33-byte secp256k1 keys are not added.** It would be a second encoding of an existing key type for no functional gain.
 
-**Why 49-byte keys are not bk keys.** 49 bytes is the length of SHRINCS public keys in tapscript (bip-checkshrincs). Both of these hold for every 49-byte key:
-- **`OP_CHECKSIG*` fails.** So a SHRINCS key misused in `OP_CHECKSIG` always fails closed.
-- **The 48/49 split means no SHRINCS key can be read as a bk383 key.** Otherwise a random 48-byte SHRINCS key would decode as a bk383 point about half the time, making it forgeable by anyone who can compute bk383 discrete logarithms.
+**Why 49-byte keys are not bk keys.** 49 bytes is the length of SHRINCS public keys in tapscript (bip-checkshrincs): a version byte followed by the raw 48-byte SHRINCS key. `OP_CHECKSIG*` fails on every 49-byte key, so a SHRINCS key in its tapscript encoding, misused in `OP_CHECKSIG`, always fails closed.
+
+**Residual case.** A *raw* 48-byte SHRINCS public key, as SHRINCS key generation returns it, pushed with `OP_CHECKSIG`, is still read as a bk383 key. It decodes as a point about half the time, and is then forgeable by anyone able to compute bk383 discrete logarithms. Consensus cannot tell such bytes apart from a bk383 key. Wallets and descriptors must therefore carry SHRINCS keys only in their 49-byte form.
 
 **Taproot.** In a P2TR output these keys add security only if the key path is also secure. Today the key path is secp256k1, and the output key cannot be larger than 32 bytes. Script-path keys still matter in P2TR:
 - they can be pre-positioned before a hypothetical future soft fork disables key-path spending;
@@ -91,7 +93,7 @@ P2MR has no key path, so the leaves carry the whole security.
 ## Backward compatibility
 
 - **Soft fork.** Tapscripts that check signatures against 48- or 64-byte keys are currently valid for any non-empty signature. After activation they require valid bk signatures.
-- **Policy.** Creating or spending such outputs is already discouraged by `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` in Bitcoin Core relay policy.
+- **Policy.** Spending such outputs is already discouraged by `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` in Bitcoin Core relay policy.
 - **Relay limits.** Bitcoin Core's relay policy also limits tapscript witness stack items to 80 bytes (`MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE`). bk signatures exceed that, so they will not relay through such nodes until it changes. That is a relay concern, not a consensus one.
 
 ## Deployment

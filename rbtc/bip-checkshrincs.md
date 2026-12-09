@@ -16,13 +16,13 @@ This document adds three opcodes to BIP342 tapscript (leaf version 0xc0) that ve
 
 SHRINCS signatures are 548 to 5,778 bytes. So in any script that contains one of these opcodes, witness stack elements may exceed 520 bytes. They may be consumed by any opcode, but no opcode may produce one. Scripts without these opcodes are unaffected.
 
-The same soft fork makes `OP_CHECKSIG*` fail on 49-byte public keys, the length of SHRINCS keys. A SHRINCS key misused there therefore always fails closed.
+The same soft fork makes `OP_CHECKSIG*` fail on 49-byte public keys, the length of SHRINCS keys in tapscript. A SHRINCS key in that encoding, misused there, always fails closed.
 
 The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provide security against quantum attacks, and P2TR script paths.
 
 ## Motivation
 
-SHRINCS (see [SHRINCS](https://github.com/SHRINCS/shrincs-bip)) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
+SHRINCS ([draft specification](https://github.com/SHRINCS/shrincs-bip/blob/0097c95ec040a6d555263f8f0c42a105a87f8cae/SHRINCS.md), pinned at commit `0097c95e`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
 
 Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
@@ -40,7 +40,7 @@ SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A d
 | `OP_CHECKSHRINCSVERIFY` | 0xd1 (209) | `OP_SUCCESS209` |
 | `OP_CHECKSHRINCSADD` | 0xd2 (210) | `OP_SUCCESS210` |
 
-The values are provisional. They avoid the `OP_SUCCESSx` values used by other published BIPs.
+The values are provisional. They avoid the `OP_SUCCESSx` values used by BIPs merged in bitcoin/bips. Open pull requests have not been checked.
 
 ### SHRINCS public keys
 
@@ -51,7 +51,7 @@ A tapscript SHRINCS public key is exactly 49 bytes: a version byte *v* followed 
 | 0x00 | SHRINCS, with the parameters and algorithms of the SHRINCS specification | 0x03 |
 | any other | unknown SHRINCS version (upgrade hook) | — |
 
-The SHRINCS specification is pinned to a commit until the SHRINCS BIP is assigned a number.
+The SHRINCS specification is pinned to commit `0097c95ec040a6d555263f8f0c42a105a87f8cae` of `SHRINCS/shrincs-bip` until the SHRINCS BIP is assigned a number. The signature-length rule below restates that commit's `shrincs_verify` length checks and must track the specification.
 
 ### Opcode semantics
 
@@ -118,7 +118,7 @@ If the script also contains an `OP_SUCCESSx` that is still undefined, it succeed
 - no stack-byte budget or memory cap is needed;
 - no hash cache or copy-on-write implementation is needed.
 
-The property does not depend on which opcodes exist. A future `OP_CAT` limited to 520-byte outputs cannot derive new large elements from large inputs, because the output would itself be large. Compare the CHECKSIGMUX draft, which raises the element limit to 6,000 bytes for inputs and pushes alike and leaves copying unrestricted. It states that its DoS mitigations "suffice so long as mutation opcodes (OP_CAT, OP_XOR, OP_SUBSTR, etc.) remain disabled".
+The property does not depend on which opcodes exist. A future `OP_CAT` limited to 520-byte outputs cannot derive new large elements from large inputs, because the output would itself be large. Compare the CHECKSIGMUX draft, which raises the element limit to 6,000 bytes for inputs and pushes alike and leaves copying unrestricted. Its rationale states that its mitigations "suffice so long as mutation opcodes (OP_CAT, OP_XOR, OP_SUBSTR, etc.) remain disabled" ([CHECKSIGMUX](https://github.com/pqc-workgroup/CHECKSIGMUX/blob/b94dcc30fb6624ed6c4dc7cb18eae9b89ac72ade93f1ca1bdf019c6913982ac2/leaf-version-0xc2.mediawiki), commit `b94dcc30`).
 
 **Why moves are allowed.** Miniscript's `s:` wrapper and `thresh` fragment use `OP_SWAP` to bring the next signature into position. Forbidding moves would break those templates for SHRINCS keys and gain nothing, since moves create no bytes.
 
@@ -132,8 +132,8 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 
 **Why 49-byte keys with a version byte.**
 - The version byte names the SHRINCS parameter set. Unknown versions succeed, mirroring BIP342's unknown key types, so new parameter sets can be soft-forked in.
-- The 49-byte length also differs from every elliptic-curve key length in tapscript (32, 48, 64). Combined with `OP_CHECKSIG*` failing on 49 bytes and `OP_CHECKSHRINCS*` failing on any other length, using a key with the wrong opcode always fails closed.
-- A bare 48-byte SHRINCS key would decode as a bk383 point about half the time (bip-bk-tapscript). If misused in `OP_CHECKSIG`, it would be forgeable by anyone able to compute bk383 discrete logarithms, the very attacker a SHRINCS leaf exists to resist.
+- The 49-byte length also differs from every elliptic-curve key length in tapscript (32, 48, 64). `OP_CHECKSIG*` fails on 49 bytes, and `OP_CHECKSHRINCS*` fails on any other length. So a key in its tapscript encoding used with the wrong opcode always fails closed.
+- **Residual case.** A *raw* 48-byte SHRINCS key pushed with `OP_CHECKSIG` is still read as a bk383 key (bip-bk-tapscript). It decodes as a point about half the time, and is then forgeable by anyone able to compute bk383 discrete logarithms, the very attacker a SHRINCS leaf exists to resist. Consensus cannot recognize those bytes. Wallets and descriptors must handle SHRINCS keys only in their 49-byte form.
 - The version byte does not encode the FXMSS tree structure. Verification needs none, because the indicator byte carries the leaf height.
 
 **Why the indicator byte determines the length.** SHRINCS signatures are variable-length, and BIP342 signals an explicit hash type with one extra byte. The SHRINCS indicator fixes the exact signature length, so the extra byte is unambiguous. SIGHASH_DEFAULT therefore costs no byte, as in BIP342.
@@ -142,7 +142,7 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 - The `key_version` separates SHRINCS sighashes from those of every other key type.
 - The context string prevents cross-protocol use of signatures when the same SHRINCS key also signs messages outside Bitcoin transactions. Hardware signers can hard-code it.
 
-**Why 500.** Provisional. SHRINCS verification costs at most about 0.483 SHA-256 compressions per signature byte, against about 1.98 per byte for BIP340. The smallest SHRINCS spend adds about 600 bytes of budget, so a weight of 500 never exhausts an *n*-of-*n* SHRINCS script. Benchmarks set the final value.
+**Why 500.** Provisional. SHRINCS verification costs at most about 0.483 SHA-256 compressions per signature byte, against about 1.98 per byte for BIP340. Each SHRINCS check adds at least 603 bytes of budget (a 548-byte signature with its 3-byte length, plus the 51-byte key push and opcode), or 551 even when a key is reused. So a weight of 500 never exhausts a SHRINCS script. Benchmarks set the final value.
 
 **Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
 
