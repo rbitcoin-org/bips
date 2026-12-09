@@ -126,7 +126,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 **Decided:**
 - **Q1. Depth-0:** no policy position. We don't do policy.
 - **Q2. 33-byte secp256k1:** no. Change for change's sake.
-- **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark.
+- **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
 - **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
   - nonces are wide, via RFC 9380 `expand_message_xmd`/SHA-256, at bitlen(n) + 128 bits;
@@ -137,16 +137,19 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 
 | Check | Cost per check | Free |
 |---|---|---|
-| bk383 | 100 | 1 (TBD meaning) |
-| bk511 | 200 | 1 (TBD meaning) |
-| SHRINCS | 500 | 1 (TBD meaning) |
+| bk383 | 100 | — |
+| bk511 | 200 → ~195? | — |
+| SHRINCS | 500 | — |
 | secp256k1 (unchanged) | 50 | — |
 
 - The high EC costs bound worst-case block validation time.
-- "1 free": the first such check per input is not charged? To be confirmed.
+- **"1 free" is not literal.** BIP342 makes the first secp256k1 check free by adding 50 to every input's budget (50 + witness size), not by exempting the first check. Before the existing tapscript budget, every new check is charged.
+  - **Goal (TODO):** a cost per check that never exhausts n-of-n multisig and is fair according to benchmarks.
+  - n-of-n bk511 adds about 196 budget bytes per key (129-byte signature plus its length byte, and the 66-byte push-and-check in the script). So ≤ 195 never runs out; the user floated 195.
+  - bk383 adds about 148 bytes per key and SHRINCS about 600, so 100 and 500 never run out.
 
 **Still open:**
-- **Q5. Curve comparison for the Rationale.** Finney-512 (Roasbeef/finneycurves), the roasbeef and calle secp256k1 "expansions" (Delving #76), P-521, Ed448/decaf448.
+- **Q5. Curve comparison:** mostly done in `bip-bk-curves.md` Rationale (P-521, Roasbeef secp512k1, b=7-fixed variants, brainpool, Ed448). Still to do: confirm Roasbeef/finneycurves "Finney-512" is the same curve as secp512k1; check calle's curves (Delving #76) and decaf448.
 - **Q6. Sighash and SHRINCS binding** (needed for the tapscript and SHRINCS-opcode BIPs):
   - message = BIP 341/342 tapscript sighash;
   - `ctx` string for SHRINCS;
