@@ -36,11 +36,11 @@ SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A d
 
 | Opcode | Value | Replaces |
 |---|---|---|
-| `OP_CHECKSHRINCS` | 0xd0 (208) | `OP_SUCCESS208` |
-| `OP_CHECKSHRINCSVERIFY` | 0xd1 (209) | `OP_SUCCESS209` |
-| `OP_CHECKSHRINCSADD` | 0xd2 (210) | `OP_SUCCESS210` |
+| `OP_CHECKSHRINCS` | 0xd2 (210) | `OP_SUCCESS210` |
+| `OP_CHECKSHRINCSVERIFY` | 0xd3 (211) | `OP_SUCCESS211` |
+| `OP_CHECKSHRINCSADD` | 0xd4 (212) | `OP_SUCCESS212` |
 
-The values are provisional. They avoid the `OP_SUCCESSx` values used by BIPs merged in bitcoin/bips. Open pull requests have not been checked.
+The values are provisional. They avoid every `OP_SUCCESSx` value used by BIPs merged in bitcoin/bips and by open bitcoin/bips pull requests as of 2026-12-09, in any leaf version. In particular they skip 0xd0 and 0xd1, which bitcoin/bips#2360 assigns to `OP_MACRO` and `OP_CALLMACRO` in leaf version 0xc2. That keeps the numbers usable unchanged if these opcodes are ever also defined in 0xc2.
 
 ### SHRINCS public keys
 
@@ -155,7 +155,7 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 
 ## Backward compatibility
 
-- **Soft fork.** Scripts containing `OP_SUCCESS208`–`OP_SUCCESS210` are currently valid unconditionally; after activation they follow these rules.
+- **Soft fork.** Scripts containing `OP_SUCCESS210`–`OP_SUCCESS212` are currently valid unconditionally; after activation they follow these rules.
 - **49-byte keys.** `OP_CHECKSIG*` with 49-byte keys currently succeeds as an unknown key type with any non-empty signature; after activation it fails.
 - **Policy.** Bitcoin Core's relay policy discourages both today. It also limits tapscript witness stack items to 80 bytes, so SHRINCS spends will not relay through such nodes until that changes. That is a relay concern, not a consensus one.
 

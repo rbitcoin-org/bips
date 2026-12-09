@@ -170,7 +170,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 4. **Draft BIPs** (Design B shape):
    - **(i)** curves: `bip-bk-curves.md` and Schnorr: `bip-bk-schnorr.md` (drafted; reference implementation and vectors in `bk/`);
    - **(ii)** tapscript key types 48/64: `bip-bk-tapscript.md` (drafted);
-   - **(iii)** `OP_CHECKSHRINCS*` + element rule + 49-byte `OP_CHECKSIG` failure: `bip-checkshrincs.md` (drafted; opcodes 0xd0–0xd2 provisional);
+   - **(iii)** `OP_CHECKSHRINCS*` + element rule + 49-byte `OP_CHECKSIG` failure: `bip-checkshrincs.md` (drafted; opcodes 0xd2–0xd4, chosen to avoid #2360's 0xd0/0xd1 in c2);
    - P2MR = BIP 360 as is.
 5. **Reference implementation + benchmarks in rbitcoin.** Consensus area: ask first.
 6. **Publish:** Delving → mailing list → bips PRs.
