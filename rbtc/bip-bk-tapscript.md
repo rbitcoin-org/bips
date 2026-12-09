@@ -1,0 +1,107 @@
+```
+  BIP: ?
+  Layer: Consensus (soft fork)
+  Title: bk383 and bk511 Public Keys in Tapscript
+  Authors: Brandon Black <freedom@reardencode.com>
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-2-Clause
+  Requires: 341, 342, bk-curves, bk-schnorr
+```
+
+## Abstract
+
+This document gives meaning to two public key lengths that BIP342 tapscript (leaf version 0xc0) currently treats as unknown key types:
+- 48-byte keys become bk383 Schnorr keys;
+- 64-byte keys become bk511 Schnorr keys.
+
+`OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, and `OP_CHECKSIGADD` verify signatures for these keys, and each check is charged a key-type-specific validation weight.
+
+No new opcodes, leaf versions, or output types are introduced. The rules apply wherever tapscript runs: P2TR (BIP341) script paths and P2MR (BIP360) leaves.
+
+## Motivation
+
+The bk383 and bk511 curves (bip-bk-curves) give a larger security margin against discrete logarithm attacks on secp256k1 than secp256k1 itself, with secp256k1's structure and implementation techniques.
+
+BIP342 anticipated exactly this upgrade. A public key that is neither empty nor 32 bytes is "of an *unknown public key type*", and "Unknown public key types allow adding new signature validation rules through softforks." Using that hook means:
+- every existing tapscript tool, descriptor, and wallet code path keeps working;
+- the new keys compose with secp256k1 and other signatures in ordinary scripts. For example, `<k1> OP_CHECKSIGVERIFY <bk511> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS` requires all three;
+- the new keys are usable in Taproot and in P2MR without a second deployment.
+
+## Specification
+
+The rules below replace BIP342's *Rules for signature opcodes* for public keys of 48 and 64 bytes in leaf version 0xc0. All other BIP342 rules, including those for 0-byte, 32-byte, and other-length keys, are unchanged, except as modified by [bip-checkshrincs](bip-checkshrincs.md) for 49-byte keys.
+
+### Key types
+
+| Public key size | Key type | key_version | Signature sizes (without / with hash_type) | Validation weight per check |
+|---|---|---|---|---|
+| 48 bytes | bk383 | 0x01 | 96 / 97 | 100 (provisional) |
+| 64 bytes | bk511 | 0x02 | 128 / 129 | 200 (provisional) |
+
+### Signature opcodes
+
+When `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a public key *pk* of 48 or 64 bytes and a signature *sig*:
+
+1. If *sig* is the empty vector, behave exactly as BIP342 does for an empty signature: no validation weight is charged, and the opcode pushes false, or *n* for `OP_CHECKSIGADD`.
+2. Otherwise:
+   1. Decrement the validation weight budget by the key type's weight from the table. If the budget falls below zero, the script MUST fail.
+   2. Let *L* be the curve's encoding length (48 or 64). If *len(sig)* = 2*L*, let *hash_type* = 0x00 and *sig'* = *sig*. If *len(sig)* = 2*L* + 1, let *hash_type* = *sig*[2*L*] and *sig'* = *sig*[0:2*L*]; if *hash_type* = 0x00, the script MUST fail. Any other length MUST fail.
+   3. Compute the signature message *msg* as in BIP342: *hash<sub>TapSighash</sub>*(0x00 || *SigMsg(hash_type, 1)* || *ext*). In *ext*, set *key_version* to the key type's value from the table. If *hash_type* is invalid under BIP341, the script MUST fail.
+   4. Verify *sig'* over *msg* under *pk* with the bk-schnorr verification algorithm for the key's curve. If verification fails, including because *pk* does not decode to a point, the script MUST fail.
+   5. The opcode succeeds: it pushes true, or *n* + 1 for `OP_CHECKSIGADD`.
+
+**Invalid encodings with an empty signature.** A 48- or 64-byte public key that does not decode to a point does not fail the script when the signature is empty. This matches BIP342's 32-byte keys, which are only parsed when a signature is checked.
+
+### Validation weight
+
+The weights are provisional. They will be set from benchmarks of constant-time, libsecp256k1-grade implementations, with two goals:
+1. The worst-case block validation time must not rise beyond today's.
+2. An *n*-of-*n* script of a single key type must never exhaust its input's budget.
+
+For (2), each additional bk511 check adds about 196 bytes of witness and script (a 129-byte signature with its length byte, and a 66-byte key push and opcode). So any weight up to 195 satisfies it. For bk383, the figure is about 148.
+
+## Rationale
+
+**Why reuse `OP_CHECKSIG` rather than new opcodes.**
+- Key-length dispatch is the upgrade path BIP342 defined, and existing interpreters already route unknown lengths to a single branch.
+- New opcodes would force every script template, miniscript fragment, and descriptor to fork by curve. Reusing the opcodes lets a 2-of-3 mix secp256k1, bk383, and bk511 keys with `OP_CHECKSIGADD` unchanged.
+- The confusion that new opcodes avoid elsewhere (ECDSA versus Schnorr under one opcode) does not arise. The signature scheme is Schnorr in every case, and the key length fixes the curve.
+
+**Why a distinct *key_version* per key type.** BIP342 commits to *key_version* "for future extensions that define unknown public key types, making sure signatures can't be moved from one key type to another." A distinct value guarantees that the message a bk383 key signs differs from the message a secp256k1 or bk511 key signs on the same transaction, so a signature for one type can never be replayed as another type's.
+
+**Why weights above 50.**
+- Verification on bk383 and bk511 is estimated at several times the cost of BIP340 verification (bip-bk-curves, Performance).
+- Charging BIP342's flat 50 would let a block filled with these checks take several times longer to validate than the worst case today.
+- Raising the charge for a key type that was previously anyone-can-spend is a tightening, so any weight is soft-fork compatible.
+
+**Why 33-byte secp256k1 keys are not added.** It would be a second encoding of an existing key type for no functional gain.
+
+**Why 49-byte keys are not bk keys.** 49 bytes is the length of SHRINCS public keys in tapscript (bip-checkshrincs). Both of these hold for every 49-byte key:
+- **`OP_CHECKSIG*` fails.** So a SHRINCS key misused in `OP_CHECKSIG` always fails closed.
+- **The 48/49 split means no SHRINCS key can be read as a bk383 key.** Otherwise a random 48-byte SHRINCS key would decode as a bk383 point about half the time, making it forgeable by anyone who can compute bk383 discrete logarithms.
+
+**Taproot.** In a P2TR output these keys add security only if the key path is also secure. Today the key path is secp256k1, and the output key cannot be larger than 32 bytes. Script-path keys still matter in P2TR:
+- they can be pre-positioned before a hypothetical future soft fork disables key-path spending;
+- policies can require both curves.
+
+P2MR has no key path, so the leaves carry the whole security.
+
+## Backward compatibility
+
+- **Soft fork.** Tapscripts that check signatures against 48- or 64-byte keys are currently valid for any non-empty signature. After activation they require valid bk signatures.
+- **Policy.** Creating or spending such outputs is already discouraged by `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` in Bitcoin Core relay policy.
+- **Relay limits.** Bitcoin Core's relay policy also limits tapscript witness stack items to 80 bytes (`MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE`). bk signatures exceed that, so they will not relay through such nodes until it changes. That is a relay concern, not a consensus one.
+
+## Deployment
+
+TBD.
+
+## Test vectors
+
+TBD: script-level vectors for each signature length, hash_type, empty signature, invalid encoding, and budget exhaustion.
+
+## Copyright
+
+This document is licensed under the 2-clause BSD license.

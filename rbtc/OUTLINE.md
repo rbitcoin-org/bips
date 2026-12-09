@@ -150,12 +150,13 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 
 **Still open:**
 - **Q5. Curve comparison:** mostly done in `bip-bk-curves.md` Rationale (P-521, Roasbeef secp512k1, b=7-fixed variants, brainpool, Ed448). Still to do: confirm Roasbeef/finneycurves "Finney-512" is the same curve as secp512k1; check calle's curves (Delving #76) and decaf448.
-- **Q6. Sighash and SHRINCS binding** (needed for the tapscript and SHRINCS-opcode BIPs):
-  - message = BIP 341/342 tapscript sighash;
-  - `ctx` string for SHRINCS;
-  - trailing hash-type byte: SHRINCS's indicator byte fixes the length, so the extra byte is unambiguous; for bk signatures, 96/97 and 128/129 bytes as in BIP342;
-  - whether SIGHASH_DEFAULT stays for new key types.
-- **Q7. Staging.** `OP_CHECKSHRINCS*` + P2MR first, curve key types separately, or all at once.
+- **Q6. Sighash and SHRINCS binding — decided 2026-12-09:**
+  - Message = BIP342 common signature message, with `key_version` = 0x01 for bk383, 0x02 for bk511, 0x03 for SHRINCS (parameter-set version 0x00); secp256k1 stays 0x00.
+  - SHRINCS `ctx` = a short fixed ASCII string (draft: `bitcoin/tapscript`).
+  - Hash type follows BIP342: no trailing byte means SIGHASH_DEFAULT; an explicit trailing byte must be non-zero. Lengths: bk383 96/97, bk511 128/129, SHRINCS *S*/*S*+1, where the indicator byte fixes *S*.
+  - Empty, invalid, and unknown-version handling, and OP_CODESEPARATOR, all as BIP342. An unknown SHRINCS version is still charged against the budget.
+- **Q7. Staging — decided:** separate BIPs, each with its own deployment section marked TBD.
+  - The 49-byte `OP_CHECKSIG` failure lives in the SHRINCS-opcode BIP, so it is in force whenever SHRINCS keys exist, whichever BIP deploys first.
 
 ## 6. Steps
 
@@ -166,8 +167,8 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 3. **Decide A vs B, then Q1–Q10.**
 4. **Draft BIPs** (Design B shape):
    - **(i)** curves: `bip-bk-curves.md` and Schnorr: `bip-bk-schnorr.md` (drafted; reference implementation and vectors in `bk/`);
-   - **(ii)** tapscript key types 48/64 (+33?);
-   - **(iii)** `OP_CHECKSHRINCS*` + element rule;
+   - **(ii)** tapscript key types 48/64: `bip-bk-tapscript.md` (drafted);
+   - **(iii)** `OP_CHECKSHRINCS*` + element rule + 49-byte `OP_CHECKSIG` failure: `bip-checkshrincs.md` (drafted; opcodes 0xd0–0xd2 provisional);
    - P2MR = BIP 360 as is.
 5. **Reference implementation + benchmarks in rbitcoin.** Consensus area: ask first.
 6. **Publish:** Delving → mailing list → bips PRs.

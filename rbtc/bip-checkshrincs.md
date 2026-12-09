@@ -1,0 +1,169 @@
+```
+  BIP: ?
+  Layer: Consensus (soft fork)
+  Title: OP_CHECKSHRINCS: SHRINCS Signatures in Tapscript
+  Authors: Brandon Black <freedom@reardencode.com>
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-2-Clause
+  Requires: 341, 342
+```
+
+## Abstract
+
+This document adds three opcodes to BIP342 tapscript (leaf version 0xc0) that verify SHRINCS hash-based signatures: `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, and `OP_CHECKSHRINCSADD`. Each redefines one `OP_SUCCESSx` opcode.
+
+SHRINCS signatures are 548 to 5,778 bytes. So in any script that contains one of these opcodes, witness stack elements may exceed 520 bytes. They may be consumed by any opcode, but no opcode may produce one. Scripts without these opcodes are unaffected.
+
+The same soft fork makes `OP_CHECKSIG*` fail on 49-byte public keys, the length of SHRINCS keys. A SHRINCS key misused there therefore always fails closed.
+
+The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provide security against quantum attacks, and P2TR script paths.
+
+## Motivation
+
+SHRINCS (see [SHRINCS](https://github.com/SHRINCS/shrincs-bip)) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
+
+Adding it to tapscript as ordinary opcodes:
+- lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
+- needs no new leaf version, so P2MR (which runs leaf version 0xc0 unchanged) and P2TR both gain it from one deployment.
+
+SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A design that admits them must not make the interpreter vulnerable to memory or CPU exhaustion. It must stay safe even if opcodes such as `OP_CAT` are enabled later. This document admits large elements only as opcode inputs, never as outputs. That bounds all work on large data by the witness size, independent of future opcodes.
+
+## Specification
+
+### Opcodes
+
+| Opcode | Value | Replaces |
+|---|---|---|
+| `OP_CHECKSHRINCS` | 0xd0 (208) | `OP_SUCCESS208` |
+| `OP_CHECKSHRINCSVERIFY` | 0xd1 (209) | `OP_SUCCESS209` |
+| `OP_CHECKSHRINCSADD` | 0xd2 (210) | `OP_SUCCESS210` |
+
+The values are provisional. They avoid the `OP_SUCCESSx` values used by other published BIPs.
+
+### SHRINCS public keys
+
+A tapscript SHRINCS public key is exactly 49 bytes: a version byte *v* followed by a 48-byte SHRINCS public key *pk<sub>48</sub>* (`pk_seed || sl_root || sf_root`).
+
+| *v* | Meaning | key_version |
+|---|---|---|
+| 0x00 | SHRINCS, with the parameters and algorithms of the SHRINCS specification | 0x03 |
+| any other | unknown SHRINCS version (upgrade hook) | — |
+
+The SHRINCS specification is pinned to a commit until the SHRINCS BIP is assigned a number.
+
+### Opcode semantics
+
+`OP_CHECKSHRINCS` pops the public key *pk* (top) and then the signature *sig*:
+
+1. If *len(pk)* ≠ 49, the script MUST fail. This includes an empty *pk*.
+2. If *sig* is empty, push the empty vector and continue. No validation weight is charged.
+3. Decrement the validation weight budget by 500 (provisional). If the budget falls below zero, the script MUST fail.
+4. If *pk*[0] is not a defined version, push 0x01 and continue.
+5. Parse *sig*:
+   1. Let *b* = *sig*[0], the SHRINCS indicator byte, and let *S* be the signature length it implies:
+      - if *b* = 255, then *S* = 5,777 (stateless);
+      - otherwise, let *D* = 255 − *b*. Then *S* = 1 + 16 + ⌈min(*D*, 64)/8⌉ + 2 + 512 + 16·*D* (stateful; 548 ≤ *S* ≤ 4,619).
+   2. If *len(sig)* = *S*, then *hash_type* = 0x00 and *sig'* = *sig*.
+   3. If *len(sig)* = *S* + 1, then *hash_type* = *sig*[*S*] and *sig'* = *sig*[0:*S*]. If *hash_type* = 0x00, the script MUST fail.
+   4. Any other length MUST fail.
+6. Compute *msg* as in BIP342: *hash<sub>TapSighash</sub>*(0x00 || *SigMsg(hash_type, 1)* || *ext*), with *key_version* = 0x03. If *hash_type* is invalid under BIP341, the script MUST fail.
+7. If `shrincs_verify(msg, sig', ctx = "bitcoin/tapscript", pk[1:49])` is false, the script MUST fail.
+8. Push 0x01.
+
+The other two opcodes:
+- **`OP_CHECKSHRINCSVERIFY`** executes `OP_CHECKSHRINCS`, then pops the result. If the result is false, the script MUST fail.
+- **`OP_CHECKSHRINCSADD`** pops *pk*, then *n*, then *sig*. If *n* is larger than 4 bytes, the script MUST fail. Then it applies steps 1–7 with these pushes in place of the ones above:
+  - where step 2 would push the empty vector, push *n*;
+  - where step 4 or step 8 would push 0x01, push *n* + 1.
+
+  These are the same rules as BIP342's `OP_CHECKSIGADD`.
+
+### 49-byte public keys in `OP_CHECKSIG*`
+
+In leaf version 0xc0, if `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a 49-byte public key, the script MUST fail, whatever the signature.
+
+### Large stack elements
+
+**Applicability.** These rules apply to a tapscript if, and only if, the script contains `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, or `OP_CHECKSHRINCSADD` anywhere. This is the same static scan BIP342 performs for `OP_SUCCESSx`, so it includes branches that are not executed.
+
+If the script also contains an `OP_SUCCESSx` that is still undefined, it succeeds unconditionally, exactly as in BIP342. In what follows, a *large element* is a stack element longer than 520 bytes (`MAX_SCRIPT_ELEMENT_SIZE`).
+
+1. **Initial stack.** The check that fails a tapscript when an initial witness stack element is larger than 520 bytes is not applied. Elements of any size are permitted, bounded only by transaction weight. The 1,000-element stack limit is unchanged.
+2. **No production of large elements.** During execution, an opcode MUST fail if it pushes a large element onto the stack or the alternate stack. That covers:
+   - push opcodes, which are already limited to 520 bytes;
+   - copies (`OP_DUP`, `OP_2DUP`, `OP_3DUP`, `OP_OVER`, `OP_2OVER`, `OP_PICK`, `OP_TUCK`, `OP_IFDUP`);
+   - computed results of any opcode.
+3. **Moves are not production.** `OP_TOALTSTACK`, `OP_FROMALTSTACK`, `OP_SWAP`, `OP_2SWAP`, `OP_ROT`, `OP_2ROT`, and `OP_ROLL` reorder elements without copying them. They may move large elements.
+4. **Consumption is unrestricted.** Any opcode may take a large element as input. For example:
+   - `OP_SHA256` and the other hash opcodes may hash it;
+   - `OP_EQUAL` may compare it;
+   - `OP_DROP` may discard it;
+   - `OP_CHECKSHRINCS*` may verify it.
+
+   Opcodes with their own size rules still apply them. Numeric operands remain limited to 4 bytes, `MINIMALIF` still applies, and `OP_CHECKSIG*` fails on wrong signature lengths.
+5. **`OP_SIZE` may inspect a large element.** It pushes its length and leaves the element in place.
+6. **Final stack.** If execution ends with a large element as the single remaining stack element, the script MUST fail.
+
+## Rationale
+
+**Why opcodes, and why in leaf version 0xc0.**
+- `OP_SUCCESSx` is BIP342's designated hook for new opcodes. Its pre-execution scan runs before the 520-byte witness check — Bitcoin Core's comment reads "OP_SUCCESSx processing overrides everything, including stack element size limits". So every rule above is a tightening of scripts that are currently valid unconditionally.
+- A dedicated opcode keeps SHRINCS keys apart from elliptic-curve keys. No length collision, type byte, or dispatch convention is needed.
+- Leaf version 0xc0 is what P2MR runs, so no new leaf version is allocated.
+
+**Why "consume but never produce".** Without copies, every large byte entering the stack from the witness is consumed by at most one opcode. Script work on large data is therefore linear in witness size, which the transaction already pays for:
+- BIP342's argument that hashing costs per witness byte stay close to signature-check costs continues to hold: each large element is hashed at most once;
+- no stack-byte budget or memory cap is needed;
+- no hash cache or copy-on-write implementation is needed.
+
+The property does not depend on which opcodes exist. A future `OP_CAT` limited to 520-byte outputs cannot derive new large elements from large inputs, because the output would itself be large. Compare the CHECKSIGMUX draft, which raises the element limit to 6,000 bytes for inputs and pushes alike and leaves copying unrestricted. It states that its DoS mitigations "suffice so long as mutation opcodes (OP_CAT, OP_XOR, OP_SUBSTR, etc.) remain disabled".
+
+**Why moves are allowed.** Miniscript's `s:` wrapper and `thresh` fragment use `OP_SWAP` to bring the next signature into position. Forbidding moves would break those templates for SHRINCS keys and gain nothing, since moves create no bytes.
+
+**What the rule costs script authors.**
+- A large signature cannot be duplicated. A script that both verifies a SHRINCS signature and hashes or compares it must receive the signature twice in the witness. Committing to a specific signature is rare, and paying for the bytes is the correct cost.
+- k-of-n thresholds need `OP_CHECKSHRINCSADD`, which consumes signatures in place, as `OP_CHECKSIGADD` does.
+- SHRINCS public keys are 49 bytes, so duplicating keys (as in `OP_DUP OP_HASH160 … OP_EQUALVERIFY` patterns) is unaffected.
+- Constants larger than 520 bytes cannot be pushed from the script.
+
+**Why the final-stack rule.** It keeps the invariant that large data enters only to be consumed by an opcode. A script cannot be satisfied by leaving an arbitrary large witness element as its result. Large data then has a single role, as opcode input, and implementations that track large elements need no special case at termination.
+
+**Why 49-byte keys with a version byte.**
+- The version byte names the SHRINCS parameter set. Unknown versions succeed, mirroring BIP342's unknown key types, so new parameter sets can be soft-forked in.
+- The 49-byte length also differs from every elliptic-curve key length in tapscript (32, 48, 64). Combined with `OP_CHECKSIG*` failing on 49 bytes and `OP_CHECKSHRINCS*` failing on any other length, using a key with the wrong opcode always fails closed.
+- A bare 48-byte SHRINCS key would decode as a bk383 point about half the time (bip-bk-tapscript). If misused in `OP_CHECKSIG`, it would be forgeable by anyone able to compute bk383 discrete logarithms, the very attacker a SHRINCS leaf exists to resist.
+- The version byte does not encode the FXMSS tree structure. Verification needs none, because the indicator byte carries the leaf height.
+
+**Why the indicator byte determines the length.** SHRINCS signatures are variable-length, and BIP342 signals an explicit hash type with one extra byte. The SHRINCS indicator fixes the exact signature length, so the extra byte is unambiguous. SIGHASH_DEFAULT therefore costs no byte, as in BIP342.
+
+**Why `key_version` 0x03 and a fixed `ctx`.**
+- The `key_version` separates SHRINCS sighashes from those of every other key type.
+- The context string prevents cross-protocol use of signatures when the same SHRINCS key also signs messages outside Bitcoin transactions. Hardware signers can hard-code it.
+
+**Why 500.** Provisional. SHRINCS verification costs at most about 0.483 SHA-256 compressions per signature byte, against about 1.98 per byte for BIP340. The smallest SHRINCS spend adds about 600 bytes of budget, so a weight of 500 never exhausts an *n*-of-*n* SHRINCS script. Benchmarks set the final value.
+
+**Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
+
+## Backward compatibility
+
+- **Soft fork.** Scripts containing `OP_SUCCESS208`–`OP_SUCCESS210` are currently valid unconditionally; after activation they follow these rules.
+- **49-byte keys.** `OP_CHECKSIG*` with 49-byte keys currently succeeds as an unknown key type with any non-empty signature; after activation it fails.
+- **Policy.** Bitcoin Core's relay policy discourages both today. It also limits tapscript witness stack items to 80 bytes, so SHRINCS spends will not relay through such nodes until that changes. That is a relay concern, not a consensus one.
+
+## Deployment
+
+TBD.
+
+## Test vectors
+
+TBD:
+- each indicator class and the hash_type byte;
+- an unknown version;
+- the 49-byte `OP_CHECKSIG` failure;
+- every copy, move, consume, and final-stack case for large elements.
+
+## Copyright
+
+This document is licensed under the 2-clause BSD license.
