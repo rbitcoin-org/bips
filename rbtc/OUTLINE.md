@@ -206,7 +206,11 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
    - P2MR, bkcurves and checkshrincs are always active on regtest, inactive elsewhere;
    - shared vectors: `src/test/data/pq_script_assets.json` (114 spends, `script_assets_test` form), from
      `feature_bk_tapscript.py`, `feature_checkshrincs.py` and `feature_p2mr.py --dumpassets`.
-   - Not done: relay policy (stack-item limits for P2MR and the new keys), rbitcoin.
+   - rbitcoin: branch `consensus/p2mr-checkshrincs` of rbitcoin-org/rbitcoin implements P2MR and
+     `OP_CHECKSHRINCS` (regtest only; its mempool enforces both everywhere) and runs the shared
+     vectors whose `requires` it covers. bk keys wait on a decision: they need libbkcurves (C) in a
+     node that ships pure-Rust consensus.
+   - Not done: relay policy (stack-item limits for P2MR and the new keys); bk in rbitcoin.
 6. **Publish:** Delving → mailing list → bips PRs.
 
 ## 7. Delving 3338 posts 21–93: effect on our design

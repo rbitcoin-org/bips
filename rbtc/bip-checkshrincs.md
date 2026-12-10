@@ -176,7 +176,7 @@ TBD.
 - each move, consume, and copy opcode on a 600-byte element, a copy of a 520-byte element, a large and a 520-byte final element, a large element in a script without the opcodes, and an undefined `OP_SUCCESSx` beside them;
 - the same spends with the deployment inactive.
 
-Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset.
+Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry also lists, in `requires`, the deployments whose rules it exercises: an invalid entry fails with the same error when only those are active, so an implementation of some of the three drafts can run the entries that need only those. rbitcoin runs the P2MR and `OP_CHECKSHRINCS` entries this way.
 
 ## Reference implementation
 
