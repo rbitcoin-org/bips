@@ -121,6 +121,8 @@ TBD.
 
 The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript), which vendors libbkcurves.
 
+A second implementation, in [rbitcoin](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (draft), uses libbkcurves at the same commit and passes the same vectors.
+
 ## Copyright
 
 This document is licensed under the 2-clause BSD license.

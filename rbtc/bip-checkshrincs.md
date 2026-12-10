@@ -176,11 +176,13 @@ TBD.
 - each move, consume, and copy opcode on a 600-byte element, a copy of a 520-byte element, a large and a 520-byte final element, a large element in a script without the opcodes, and an undefined `OP_SUCCESSx` beside them;
 - the same spends with the deployment inactive.
 
-Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry also lists, in `requires`, the deployments whose rules it exercises: an invalid entry fails with the same error when only those are active, so an implementation of some of the three drafts can run the entries that need only those. rbitcoin runs the P2MR and `OP_CHECKSHRINCS` entries this way.
+Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry also lists, in `requires`, the deployments whose rules it exercises: an invalid entry fails with the same error when only those are active, so an implementation of some of the three drafts can run the entries that need only those. rbitcoin implements all three drafts and runs every entry.
 
 ## Reference implementation
 
 The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the reference implementation of the pinned commit.
+
+A second implementation, in [rbitcoin](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (draft), has its own SHRINCS verifier in Rust and passes the same vectors.
 
 ## Copyright
 

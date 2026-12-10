@@ -1,6 +1,6 @@
 # Alternative crypto-upgrade BIPs: working outline
 
-Status: draft outline, 2026-12-10; Core reference branch pushed (see step 5) (branch `rbtc/pq-outline` on rbitcoin-org/bips).
+Status: draft outline, 2026-12-10; Core reference branch and rbitcoin draft PR pushed (see step 5) (branch `rbtc/pq-outline` on rbitcoin-org/bips).
 
 ## 0. Where the other proposal stands (to verify in step 2)
 
@@ -204,13 +204,20 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
      branch, with P2MR brought to BIP 360 0.13 (0xc0 leaves run at every depth);
    - `OP_CHECKSHRINCS*`, the 49-byte `OP_CHECKSIG` failure, and the element rule (deployment `checkshrincs`, bit 4);
    - P2MR, bkcurves and checkshrincs are always active on regtest, inactive elsewhere;
-   - shared vectors: `src/test/data/pq_script_assets.json` (114 spends, `script_assets_test` form), from
+   - shared vectors: `src/test/data/pq_script_assets.json` (120 spends, `script_assets_test` form), from
      `feature_bk_tapscript.py`, `feature_checkshrincs.py` and `feature_p2mr.py --dumpassets`.
-   - rbitcoin: branch `consensus/p2mr-checkshrincs` of rbitcoin-org/rbitcoin implements P2MR and
-     `OP_CHECKSHRINCS` (regtest only; its mempool enforces both everywhere) and runs the shared
-     vectors whose `requires` it covers. bk keys wait on a decision: they need libbkcurves (C) in a
-     node that ships pure-Rust consensus.
-   - Not done: relay policy (stack-item limits for P2MR and the new keys); bk in rbitcoin.
+   - P2MR limits (user, 2026-12-10): a P2MR leaf has exactly a Taproot script path's consensus limits,
+     because BIP 360 runs 0xc0 as tapscript unchanged. The vectors check a 521-byte initial element, 1001
+     initial elements, and Merkle paths of 128 and 129 nodes. In the Core branch only, P2MR spends
+     also take P2TR's relay checks (no annex, 80-byte items), so bk and SHRINCS spends are nonstandard
+     there as under P2TR. That commit is separate and can be dropped; we still take no policy position.
+   - rbitcoin: draft PR [#2451](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (branch
+     `consensus/p2mr-checkshrincs`) implements all three: P2MR, bk keys and `OP_CHECKSHRINCS`
+     (regtest only; its mempool enforces them everywhere). It runs every shared vector, also through
+     its `bcs-harness`. bk verification is libbkcurves at the same commit, as C in a `-sys`-style
+     crate, as libsecp256k1 is (user, 2026-12-10).
+   - Not done: activation by version bits in rbitcoin (the drafts are fixed per network; following
+     `-vbparams` waits on rbitcoin's deployment-state work).
 6. **Publish:** Delving → mailing list → bips PRs.
 
 ## 7. Delving 3338 posts 21–93: effect on our design
