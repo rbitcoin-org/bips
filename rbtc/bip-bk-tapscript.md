@@ -87,7 +87,7 @@ Goal (2) covers scripts with a distinct key per check. A script that reuses one 
 **Why a distinct *key_version* per key type.** BIP342 commits to *key_version* "for future extensions that define unknown public key types, making sure signatures can't be moved from one key type to another." A distinct value guarantees that the message a bk383 key signs differs from the message a secp256k1 or bk511 key signs on the same transaction, so a signature for one type can never be replayed as another type's.
 
 **Why weights above 50.**
-- Verification on bk383 and bk511 is estimated at several times the cost of BIP340 verification (bip-bk-curves, Performance).
+- Verification on bk383 and bk511 measures 2.2–2.8× and 3.2–3.9× the cost of BIP340 verification (Validation weight).
 - Charging BIP342's flat 50 would let a block filled with these checks take several times longer to validate than the worst case today.
 - Raising the charge for a key type that was previously anyone-can-spend is a tightening, so any weight is soft-fork compatible.
 

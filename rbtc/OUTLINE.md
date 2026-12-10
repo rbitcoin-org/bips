@@ -1,6 +1,6 @@
 # Alternative crypto-upgrade BIPs: working outline
 
-Status: draft outline, 2026-12-09 (branch `rbtc/pq-outline`, not pushed).
+Status: draft outline, 2026-12-10 (branch `rbtc/pq-outline` on rbitcoin-org/bips).
 
 ## 0. Where the other proposal stands (to verify in step 2)
 
@@ -126,7 +126,8 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 **Decided:** (also 2026-12-09: final-stack rule, SHRINCS version byte 0x00, ctx `bitcoin/tapscript`)
 - **Q1. Depth-0:** no policy position. We don't do policy.
 - **Q2. 33-byte secp256k1:** no. Change for change's sake.
-- **Q4. Per-curve cost:** needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
+- **Q4. Per-curve cost — decided 2026-12-10: bk383 147, bk511 195** (see Q10). The history below is kept as measured at each step; the current numbers are in `bip-bk-tapscript.md` (Validation weight): at libbkcurves `eeadc90`, bk511 is 3.19–3.90× everywhere measured (Xeon 3.40–3.44×, N2 gcc 3.89×), and bk383 is 2.23–2.76× in portable C.
+  - Original plan: needs full libsecp-style implementations of bk383 and bk511 before we can benchmark. Estimate from the curves BIP Performance section: bk511 is about 3.5–4.5× a secp256k1 check, thanks to GLV and the pseudo-Mersenne prime. A naive cube law would say about 8×.
   - **First measurement** (2026-12-09, libbkcurves `c1bec68`, portable C, one x86-64 machine): key parse plus verify is 2.57× BIP 340 for bk383 (weight ≈ 128) and 4.81× for bk511 (weight ≈ 240).
     - bk383 fits under its n-of-n ceiling of 147.
     - bk511 (portable C, 9×57) is over its ceiling of 195.
@@ -139,7 +140,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
       - Neoverse-N2: 3.82× (≈ 191) with clang, under the ceiling; 3.98× (≈ 199) with gcc, ~2% over.
       - Apple M1 (virtual): 4.1–4.5× in recent runs; the VM is too noisy to place.
       - Portable 9×57 C: 4.90× (≈ 245) on V3, 5.07× (≈ 253) on N2.
-      - Tried and dropped: Karatsuba, batched umulh, a one-chain madd reduction, a 9×57 asm port, a wider wNAF window (5 is best); NEON was ruled out by throughput probes.
+      - Tried and dropped: Karatsuba, batched umulh, a one-chain madd reduction, a 9×57 asm port, a wider wNAF window (7 is slower; 6 is within ±0.2%, so 5 stays); NEON was ruled out by throughput probes.
     - **Decided** (user, 2026-12-09): the weight may rest on assembly-only speed, measured against libsecp256k1 as built by default (x86-64 assembly on x86-64; portable C on ARM64, where upstream has no assembly).
     - Results from more machines are being collected with `bk/bench.sh`.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
