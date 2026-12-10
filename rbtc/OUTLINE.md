@@ -1,6 +1,6 @@
 # Alternative crypto-upgrade BIPs: working outline
 
-Status: draft outline, 2026-12-10 (branch `rbtc/pq-outline` on rbitcoin-org/bips).
+Status: draft outline, 2026-12-10; Core reference branch pushed (see step 5) (branch `rbtc/pq-outline` on rbitcoin-org/bips).
 
 ## 0. Where the other proposal stands (to verify in step 2)
 
@@ -196,6 +196,17 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
    - script-level vectors shared by both and cross-checked.
 
    Order (user, 2026-12-10): settle the weights (Q10) first, then the implementations.
+
+   **Status (2026-12-10):** the Core branch is
+   [`rbitcoin-org/bitcoin` `rbtc/bk-tapscript`](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript):
+   - libbkcurves vendored as a subtree; bk383 and bk511 keys in tapscript (deployment `bkcurves`, bit 3);
+   - PortlandHodl's SHRINCS verifier and base P2MR commit, picked from their `26-12-08-p2mr-shrincs-p521`
+     branch, with P2MR brought to BIP 360 0.13 (0xc0 leaves run at every depth);
+   - `OP_CHECKSHRINCS*`, the 49-byte `OP_CHECKSIG` failure, and the element rule (deployment `checkshrincs`, bit 4);
+   - P2MR, bkcurves and checkshrincs are always active on regtest, inactive elsewhere;
+   - shared vectors: `src/test/data/pq_script_assets.json` (114 spends, `script_assets_test` form), from
+     `feature_bk_tapscript.py`, `feature_checkshrincs.py` and `feature_p2mr.py --dumpassets`.
+   - Not done: relay policy (stack-item limits for P2MR and the new keys), rbitcoin.
 6. **Publish:** Delving → mailing list → bips PRs.
 
 ## 7. Delving 3338 posts 21–93: effect on our design

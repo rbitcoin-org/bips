@@ -22,7 +22,7 @@ The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provi
 
 ## Motivation
 
-SHRINCS ([draft specification](https://github.com/SHRINCS/shrincs-bip/blob/0097c95ec040a6d555263f8f0c42a105a87f8cae/SHRINCS.md), pinned at commit `0097c95e`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
+SHRINCS ([draft specification](https://github.com/SHRINCS/shrincs-bip/blob/5a6878a/SHRINCS.md), pinned at commit `5a6878a`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
 
 Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
@@ -51,7 +51,7 @@ A tapscript SHRINCS public key is exactly 49 bytes: a version byte *v* followed 
 | 0x00 | SHRINCS, with the parameters and algorithms of the SHRINCS specification | 0x03 |
 | any other | unknown SHRINCS version (upgrade hook) | — |
 
-The SHRINCS specification is pinned to commit `0097c95ec040a6d555263f8f0c42a105a87f8cae` of `SHRINCS/shrincs-bip` until the SHRINCS BIP is assigned a number. The signature-length rule below restates that commit's `shrincs_verify` length checks and must track the specification.
+The SHRINCS specification is pinned to commit `5a6878a` of `SHRINCS/shrincs-bip` until the SHRINCS BIP is assigned a number. The signature-length rule below restates that commit's `shrincs_verify` length checks and must track the specification.
 
 ### Opcode semantics
 
@@ -167,11 +167,20 @@ TBD.
 
 ## Test vectors
 
-TBD:
-- each indicator class and the hash_type byte;
-- an unknown version;
-- the 49-byte `OP_CHECKSIG` failure;
-- every copy, move, consume, and final-stack case for large elements.
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test`: a transaction, its prevouts, the input, the consensus flags, and a valid or invalid witness, with the expected error. Entries whose comment starts with `checkshrincs/` cover:
+- stateful signatures (including a 3-byte leaf index) and stateless signatures, with and without an explicit hash type; hash types 0x00 and 0x04; lengths *S* − 1 and *S* + 2;
+- an altered signature, a signature over `key_version` 0, over an empty context, and by another key;
+- empty signatures in all three opcodes, `OP_CHECKSHRINCSADD` 2-of-2, and a secp256k1 + SHRINCS hybrid;
+- a 48-byte key, an unknown version, and a budget of exactly 500 and of 499;
+- 49-byte keys in `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, and `OP_CHECKSIGADD`;
+- each move, consume, and copy opcode on a 600-byte element, a copy of a 520-byte element, a large and a 520-byte final element, a large element in a script without the opcodes, and an undefined `OP_SUCCESSx` beside them;
+- the same spends with the deployment inactive.
+
+Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset.
+
+## Reference implementation
+
+The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the reference implementation of the pinned commit.
 
 ## Copyright
 
