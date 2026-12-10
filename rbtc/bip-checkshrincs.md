@@ -84,6 +84,12 @@ The other two opcodes:
 
 In leaf version 0xc0, if `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a 49-byte public key, the script MUST fail, whatever the signature.
 
+So the key lengths the two opcode families accept are disjoint:
+- `OP_CHECKSHRINCS*` accept only 49-byte keys. Every other length fails, including 48, the length of a bk383 key and of a raw SHRINCS key.
+- `OP_CHECKSIG*` fail on 49-byte keys.
+
+A key pushed in front of the wrong family never verifies. The one exception is bip-tripwire's 2-byte dead key: inside a script that contains `OP_TRIPWIRE`, both families treat it as a failed check, so a tripped key degrades the same way in either.
+
 ### Large stack elements
 
 **Applicability.** These rules apply to a tapscript if, and only if, the script contains `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, or `OP_CHECKSHRINCSADD` anywhere. This is the same static scan BIP342 performs for `OP_SUCCESSx`, so it includes branches that are not executed.

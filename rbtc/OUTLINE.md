@@ -189,6 +189,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
    - **(i)** curves: `bip-bk-curves.md` and Schnorr: `bip-bk-schnorr.md` (drafted; reference implementation and vectors in `bk/`);
    - **(ii)** tapscript key types 48/64: `bip-bk-tapscript.md` (drafted);
    - **(iii)** `OP_CHECKSHRINCS*` + element rule + 49-byte `OP_CHECKSIG` failure: `bip-checkshrincs.md` (drafted; opcodes 0xd2–0xd4, chosen to avoid #2360's 0xd0/0xd1 in c2);
+   - **(iv)** `OP_TRIPWIRE` (0xd5): `bip-tripwire.md` (drafted, user 2026-12-10). Opt-in, per key length (32, 48, 49, 64). Wuille's trigger, made a spend of a fixed P2MR output `<NUMS_L> OP_CHECKSIG`, so detection needs no script execution. A trip takes effect from the next block. A tripped key becomes the 2-byte dead key, which fails like an empty signature in scripts containing `OP_TRIPWIRE`. The two opcode families accept disjoint key lengths, except the dead key.
    - P2MR = BIP 360 as is.
 5. **Reference implementations** (user, 2026-12-10: both):
    - a Bitcoin Core branch with libbkcurves vendored, for reviewers;
