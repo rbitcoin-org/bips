@@ -42,15 +42,15 @@ The rules below replace BIP342's *Rules for signature opcodes* for public keys o
 
 ### Signature opcodes
 
-When `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a public key *pk* of 48 or 64 bytes and a signature *sig*:
+When `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a public key *pk* of 48 or 64 bytes and a signature *sig*, this section replaces only BIP342's handling of the key: its validation, the signature message, and the weight charged. Each opcode's stack handling is BIP342's, unchanged. A check that BIP342 would treat as failed, as for an empty signature, makes `OP_CHECKSIG` push an empty vector, makes `OP_CHECKSIGADD` push *n* unchanged, and makes `OP_CHECKSIGVERIFY` fail. A check that succeeds makes `OP_CHECKSIG` push 1, makes `OP_CHECKSIGADD` push *n* + 1, and makes `OP_CHECKSIGVERIFY` push nothing.
 
-1. If *sig* is the empty vector, behave exactly as BIP342 does for an empty signature: no validation weight is charged, and the opcode pushes false, or *n* for `OP_CHECKSIGADD`.
+1. If *sig* is the empty vector, the check fails as BIP342's does for an empty signature. No validation weight is charged.
 2. Otherwise:
    1. Decrement the validation weight budget by the key type's weight from the table. If the budget falls below zero, the script MUST fail.
    2. Let *L* be the curve's encoding length (48 or 64). If *len(sig)* = 2*L*, let *hash_type* = 0x00 and *sig'* = *sig*. If *len(sig)* = 2*L* + 1, let *hash_type* = *sig*[2*L*] and *sig'* = *sig*[0:2*L*]; if *hash_type* = 0x00, the script MUST fail. Any other length MUST fail.
    3. Compute the signature message *msg* as in BIP342: *hash<sub>TapSighash</sub>*(0x00 || *SigMsg(hash_type, 1)* || *ext*). In *ext*, set *key_version* to the key type's value from the table. If *hash_type* is invalid under BIP341, the script MUST fail.
    4. Verify *sig'* over *msg* under *pk* with the bk-schnorr verification algorithm for the key's curve. If verification fails, including because *pk* does not decode to a point, the script MUST fail.
-   5. The opcode succeeds: it pushes true, or *n* + 1 for `OP_CHECKSIGADD`.
+   5. The check succeeds.
 
 **Invalid encodings with an empty signature.** A 48- or 64-byte public key that does not decode to a point does not fail the script when the signature is empty. This matches BIP342's 32-byte keys, which are only parsed when a signature is checked.
 

@@ -124,7 +124,7 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 **Why masking and reducing is enough.**
 - Both group orders lie just below a power of two: 2<sup>383</sup> − *n* ≈ 2<sup>192.5</sup> and 2<sup>511</sup> − *n* ≈ 2<sup>255.2</sup>.
 - A uniform bitlen(*n*)-bit value reduced mod *n* is therefore within statistical distance 2<sup>−190.5</sup> (bk383) or 2<sup>−255.8</sup> (bk511) of uniform. That is far smaller than the 2<sup>−128</sup>-scale bias BIP340 accepts on secp256k1, and far below anything a lattice attack can use.
-- **Masking matters.** Without it, reducing the full 8*L*-bit output (one bit wider than *n*) would make roughly half of all residues twice as likely.
+- **Why mask.** The masked value is below 2<sup>8L−1</sup> < 2*n*, so reducing it takes at most one subtraction of *n*, the same step that decoding a scalar already has. Masking is not what makes the result close to uniform: reducing the unmasked 8*L*-bit value instead would be very slightly closer still. In both cases only a fraction of about 2<sup>−190.5</sup> (bk383) or 2<sup>−255.8</sup> (bk511) of the residues is more likely than the rest.
 - **Why not rejection sampling.** Re-hashing until the value is below *n* would be exactly uniform. But the retry branch is reached with probability 2<sup>−190</sup>, so no test vector can ever exercise it. That would put an untestable branch into consensus verification for no measurable gain.
 
 **Why SHA-256 only.**

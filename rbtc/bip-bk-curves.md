@@ -25,7 +25,7 @@ Their signatures are much smaller than any post-quantum signature: 96 and 128 by
 The curves keep secp256k1's shape on purpose:
 - The arithmetic is the same: *a* = 0, *p* ≡ 3 (mod 4) square roots, and the GLV endomorphism.
 - So the implementation techniques, side-channel defenses, and review experience built around libsecp256k1 carry over directly.
-- Existing tooling such as MuSig2-style and FROST-style protocols can follow with few changes.
+- Multi-party protocols such as MuSig2-style and FROST-style schemes carry over with few changes to their algebra. Their interfaces, and key derivation, descriptors, PSBT and hardware signers, need new full-width versions; see Security (Known limitations).
 
 ## Specification
 
@@ -33,7 +33,7 @@ The curves keep secp256k1's shape on purpose:
 
 - *p* is the field prime, *n* the group order, *G* the generator, and *b* the curve constant.
 - *L* is the encoding length in bytes: 48 for bk383 and 64 for bk511.
-- *bytes(x)* is the *L*-byte big-endian encoding of an integer 0 ≤ *x* < 2<sup>8L-1</sup>. *int(b)* is its inverse.
+- *bytes(x)* is the *L*-byte big-endian encoding of an integer 0 ≤ *x* < 2<sup>8L</sup>. *int(b)* is its inverse. Each encoding below restricts the range further.
 - *x(P)* and *y(P)* are the affine coordinates of a point *P*, which is never the point at infinity.
 
 ### Curve parameters
@@ -95,8 +95,8 @@ What each condition does:
 - **The generator rule fixes a published, explainable *G*.** Because *n* is prime, any non-identity point generates the group, so *G* only needs a public derivation. secp256k1's *G* has none.
 
 **Regenerating secp256k1.**
-- On secp256k1's prime template *p* = 2<sup>256</sup> − 2<sup>32</sup> − *c*, the same scan without condition 2.3 returns *c* = 977, *b* = 7: exactly secp256k1. secp256k1 predates twist-security criteria.
-- With condition 2.3 applied, secp256k1 is skipped. Its twist order is 3<sup>2</sup> · 13<sup>2</sup> · 3319 · 22639 · *P*<sub>220</sub>, with twist rho ≈ 2<sup>109.5</sup>.
+- On secp256k1's prime template *p* = 2<sup>256</sup> − 2<sup>32</sup> − *c*, the same scan without condition 2.3 returns *c* = 977, *b* = 7: secp256k1's *p* and *b*. (Its generator differs: SEC 2 chose *G* separately, while this rule would pick *x* = 1.) secp256k1 predates twist-security criteria.
+- With condition 2.3 applied, secp256k1 is skipped. Its twist order is 3<sup>2</sup> · 13<sup>2</sup> · 3319 · 22639 · *P*<sub>220</sub>, with twist rho ≈ 2<sup>108.7</sup>.
 - The templates differ: these curves use 2<sup>*k*</sup> − *c*; secp256k1 uses 2<sup>256</sup> − 2<sup>32</sup> − *c*. Scan order and tie-breaking are identical.
 
 **Reduction.** 2<sup>8L</sup> mod *p* = 2*c*. That is a 22-bit fold constant for bk383 over 6×64-bit limbs, and a 27-bit one for bk511 over 8×64-bit limbs. secp256k1's is `0x1000003d1` (33 bits).
@@ -140,7 +140,7 @@ On top of that they are at least as strong as secp256k1 on every SafeCurves-styl
 
 ### Performance
 
-Validation cost is dominated by variable-base scalar multiplication. The relative costs below are **estimates** for libsecp256k1-grade implementations, made before any implementation existed. Measurements of libbkcurves, which fall inside them (bk383 2.2–2.8×, bk511 3.2–3.9× with assembly), are in bip-bk-tapscript (Validation weight).
+Validation cost is dominated by variable-base scalar multiplication. The relative costs below are **estimates** for libsecp256k1-grade implementations, made before any implementation existed. Measurements of libbkcurves are in bip-bk-tapscript (Validation weight): bk383 2.2–2.8× with portable C, and bk511 3.2–3.9× with assembly, at or below the estimate below, and 4.4–5.1× with portable C.
 
 | Curve | Reduction | GLV | Estimated cost vs secp256k1 (absolute) | Per signature byte |
 |---|---|---|---|---|
@@ -157,7 +157,7 @@ The ranking is structural:
 ### Why not other curves
 
 - **P-521** (the proposal in Delving topic 3338):
-  - its 521-bit order allows no 64- or 66-byte encoding with a spare flag bit;
+  - its 521-bit order needs 66 bytes per scalar or point, 2 more than bk511 and 4 more per signature, and allows no 64-byte encoding;
   - its 521-bit order invites the nonce-bias pitfalls behind the PuTTY CVE class;
   - no GLV endomorphism;
   - NIST parameter-provenance concerns;
@@ -210,7 +210,7 @@ The ranking is structural:
 | Not anomalous (*n* ≠ *p*) | yes | yes | direct |
 | Quadratic twist | 3·*P*<sub>382</sub>, proven | 3·*P*<sub>510</sub>, proven | ECPP on the cofactor |
 | Rho (with the order-6 automorphism speedup) | 2<sup>190.5</sup> | 2<sup>254.5</sup> | √(π*n*/12) |
-| Twist rho | 2<sup>190.5</sup> | 2<sup>254.5</sup> | same formula on *q* |
+| Twist rho | 2<sup>189.7</sup> | 2<sup>253.7</sup> | √(π*q*/12), on the twist's largest prime-order subgroup |
 | Embedding degree ord<sub>*n*</sub>(*p*) | exactly (*n* − 1)/10 | exactly *n* − 1 | full factorization of *n* − 1, all factors proven prime |
 | CM discriminant | −3 | −3 | same as secp256k1; no known attack |
 | Rigidity | full | full | Selection rule |
@@ -219,11 +219,11 @@ Factorization of *n* − 1 for bk511: 2<sup>3</sup> · 3<sup>2</sup> · 1451 · 
 
 | Curve | Rho | Twist rho | Twist structure |
 |---|---|---|---|
-| secp256k1 | 2<sup>127.0</sup> | 2<sup>109.5</sup> | 3<sup>2</sup>·13<sup>2</sup>·3319·22639·*P*<sub>220</sub> |
-| bk383 | 2<sup>190.5</sup> | 2<sup>190.5</sup> | 3·*P*<sub>382</sub> |
+| secp256k1 | 2<sup>127.0</sup> | 2<sup>108.7</sup> | 3<sup>2</sup>·13<sup>2</sup>·3319·22639·*P*<sub>220</sub> |
+| bk383 | 2<sup>190.5</sup> | 2<sup>189.7</sup> | 3·*P*<sub>382</sub> |
 | P-384 | 2<sup>191.8</sup> | 2<sup>191.8</sup> | |
-| bk511 | 2<sup>254.5</sup> | 2<sup>254.5</sup> | 3·*P*<sub>510</sub> |
-| secp512k1 (Roasbeef) | 2<sup>255.0</sup> | ≈ 2<sup>255</sup> | 3·*P*<sub>511</sub> |
+| bk511 | 2<sup>254.5</sup> | 2<sup>253.7</sup> | 3·*P*<sub>510</sub> |
+| secp512k1 (Roasbeef) | 2<sup>255.0</sup> | ≈ 2<sup>254.2</sup> | 3·*P*<sub>511</sub> |
 | P-521 | 2<sup>260.3</sup> | 2<sup>230</sup> | |
 
 Known limitations:
@@ -232,6 +232,7 @@ Known limitations:
   - There is no Montgomery or Edwards form, so no Montgomery ladder and no complete Edwards formulas. Complete Renes–Costello–Batina formulas for *a* = 0 exist (constant 3*b*).
   - There is no Elligator-style indistinguishability.
 - **Limb headroom.** A single spare bit leaves saturated 64-bit-limb implementations almost no room for lazy additions. Unsaturated limbs (8×52 = 416 bits for bk383, 10×52 = 520 bits for bk511) give more headroom than secp256k1's 5×52 layout.
+- **Key derivation must be full-width.** A secret key derived from a 256-bit seed or BIP32 scalar and padded into the group lies in a known interval of size 2<sup>256</sup>, where generic discrete logarithms cost about 2<sup>128</sup>. That would forfeit what the larger curves add. Hierarchical derivation for these curves needs its own full-width, curve-separated rules for chain codes, public derivation and fingerprints. Descriptors, PSBT and hardware signers, which assume 32-byte scalars, need the same. That work is outside this BIP.
 - **Quantum attacks.** Neither curve resists a quantum computer large enough to run Shor's algorithm at these sizes.
 
 ## Reproduction
@@ -257,7 +258,7 @@ The search scripts, the ECPP certificates, and the verification kit are to be pu
 - the cube-root and GLV relations;
 - the single spare bit.
 
-A constant-time implementation in the style of libsecp256k1 is future work. It is a prerequisite for benchmarks and for any consensus use.
+libbkcurves, a port of libsecp256k1 to both curves, is the C implementation that Bitcoin Core and rbitcoin use for bip-bk-tapscript; its benchmarks are in bip-bk-tapscript (Validation weight).
 
 ## Copyright
 
