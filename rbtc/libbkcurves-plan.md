@@ -81,7 +81,7 @@ Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify pe
 | secp256k1 BIP 340 | 27.0 | 1.00 | 50 | |
 | bk383 | 69.4 | 2.57 | 128 | 147 |
 | bk511, 9×57 C | 129.8 | 4.81 | 240 | 195 (over) |
-| bk511, 8×64 asm | 97–98 | 3.62–3.68 | 181–184 | 195 |
+| bk511, 8×64 asm (`eeadc90`) | 84.2 | 3.19 | 160 | 195 |
 
 **Milestone 1.5 (done, libbkcurves `850e513`, `8444c01`):** step 13 was pulled forward.
 - **Backend:** `field_8x64*` (`-DBK_FE_8X64`) holds bk511 elements as eight saturated words below 2^512, with 2^512 ≡ 2C.
@@ -97,10 +97,33 @@ Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify pe
   - Rare carries (the final fold, ~2^-9) branch to an out-of-line ripple; inputs are public.
   - The small ops (add, negate, half, `mul_int`) in assembly are worth 8–25 µs per verify on N2.
   - `cc41dd1` adds `fe_sub`, `fe_sub2` (a - 2b) and `fe_mul_3_half`, and rewrites doubling and the variable-time additions to subtract: saturated words make every negate and add a full carry pass. GE/GEJ X magnitude limits rise from 4 to 6.
-  - Whole verify: 3.64× on Neoverse-V3, 3.82× (clang) and 3.98× (gcc) on Neoverse-N2; Apple M1 (virtual) too noisy to place (3.6–5.9×).
+  - `eeadc90` (2026-12-09):
+    - x86-64 folds branch on the rare carry, the small ops take exact memory operands, 3r/2 is one kernel, and mul and sqr are forced inline.
+    - On AArch64, mul and sqr keep their low words in r (no stack buffer) and are forced inline, and `sqr_n` runs the sqrt and inversion chains of squares in registers.
+    - It also fixes a lost carry in the portable 8×64 square, which could return a wrong square. The 9×57 default and the assembly were not affected.
+  - Whole verify at `eeadc90` (ratio to libsecp256k1 in the same CI job, gcc 13 / clang 18):
+
+    | CPU | before (`cc41dd1`) | `eeadc90` |
+    |---|---|---|
+    | Intel Xeon 6975P-C | 3.92 / 3.88 | 3.44 / 3.40 |
+    | AMD EPYC 9V74 | 3.70 / 3.64 | 3.31 / 3.36 |
+    | Neoverse-V3 | 3.63 / 3.53 | 3.52 / 3.48 |
+    | Neoverse-N2 | 3.97 / 3.83 | 3.89 / 3.80–3.82 |
+    | Apple M1 (virtual) | — / 4.24 | — / 3.89 (noisy) |
+
+  - Absolute µs per verify, same run: Xeon 99.7, V3 109.3, N2 134.5, EPYC 118.1; libsecp256k1 29.0, 31.1, 34.5 and 35.7.
+  - The two Neoverse-N2 runners agree to 0.03% in one job, and A/A pairs (the same build twice) agree as closely.
+  - Measured and not taken: sqr out of line (−0.6% on N2), no `sqr_n` (−0.7%), a wider `WINDOW_A` of 6 (+0.2% on N2, mixed on x86, and the window is shared with bk383).
   - Neoverse-N2 is flag-bound: about one consumed carry-flag write per cycle, which caps operand scanning.
   - Tried and dropped (lab branch `lab/arm64`): comba with two accumulators, Karatsuba, split halves, batched umulh, a one-chain madd reduction, a 9×57 asm port; NEON ruled out by probes. A wider wNAF window (6, 7) is slower.
-- **Open:** the weight is a consensus number. The assembly path clears the 195 ceiling on Intel Lunar Lake (~6% margin), AMD Zen 4 (~2%) and Neoverse-V3 (~6%), and Neoverse-N2 with clang (3.82×); it is ~1–2% over on Neoverse-N2 with gcc (3.98×) and Intel Xeon 6975P-C (3.94×). The weight may rest on assembly speed (user, 2026-12-09). Portable C clears it nowhere.
+- **Open:** the weight is a consensus number. At `eeadc90` the assembly path clears the 195 ceiling (3.90×) on every CPU measured:
+  - Lunar Lake: 3.19×, 18% margin.
+  - AMD EPYC 9V74: 3.31–3.36×, 14–15%.
+  - Intel Xeon 6975P-C: 3.40–3.44×, 12–13%.
+  - Neoverse-V3: 3.48–3.52×, 10–11%.
+  - Neoverse-N2: 3.89× with gcc, 0.2%; 3.80–3.82× with clang, 2–3%.
+
+  N2's mul and sqr (37.1 / 28.3–29.0 ns) did not move through this work; there the multiply pipes are the bound. The weight may rest on assembly speed (user, 2026-12-09). Portable C clears it nowhere.
 
 1. **Repo and skeleton.** v0.8.0 history plus a commit deleting the non-goal modules. Add `src/bk383.c`, `src/bk511.c`, `curves/*.h`, and the public headers.
    - *Red:* `bk383_context_create` exists and the test binary for both curves builds.
