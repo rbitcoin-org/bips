@@ -132,15 +132,15 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
     - bk511 (portable C, 9×57) is over its ceiling of 195.
   - **With x86-64 assembly** (2026-12-09, libbkcurves `8444c01`): 8×64 words with mulx/adcx/adox bring bk511 to 3.55–3.68× (weight ≈ 177–184), about 6% under the ceiling.
     - That holds only on x86-64 CPUs with BMI2/ADX. On AMD Zen 4 (GitHub runner, gcc 13) it is 3.83× (≈ 191), a ~2% margin.
-    - On Intel Xeon 6975P-C (one GitHub shared-runner sample, gcc, libbkcurves `5288f54`; x86 kernels unchanged since `1fdea61`) it is 4.15× (≈ 207), over the ceiling; 9×57 C there is 4.49×. Its mul/sqr are 31/24 ns against 26/20 on Lunar Lake.
+    - On Intel Xeon 6975P-C (GitHub shared runner, gcc, libbkcurves `cc41dd1`) it is 3.94× (≈ 197), ~1% over; 9×57 C there is 4.45×. Its mul/sqr are 31/24 ns against 26/20 on Lunar Lake.
     - Portable C stays at ~4.7–5.1× (≈ 235–254).
-    - **ARM64** (GitHub runners, libbkcurves `5288f54`, operand-scanning AArch64 assembly):
-      - Neoverse-V3 (clang): 3.65× (≈ 183), under the ceiling.
-      - Neoverse-N2: 3.93× (≈ 197) with clang, 4.09× (≈ 205) with gcc, ~1–5% over.
-      - Apple M1 (virtual): 3.6–5.9× across runs of the same build; the VM is too noisy to place.
-      - Portable 9×57 C: 4.84× (≈ 242) on V3, 5.26× (≈ 263) on N2.
-      - Optimization stopped here: Karatsuba, batched umulh, a one-chain madd reduction and a 9×57 asm port measured no better; NEON was ruled out by throughput probes. Untried: a fused `fe_sub` (negate+add, ~1–2.5 µs on N2).
-    - **Open decision:** may a consensus weight rest on an assembly-only speed? If not, bk511 needs a higher ceiling or a different role.
+    - **ARM64** (GitHub runners, libbkcurves `cc41dd1`: operand-scanning AArch64 assembly, and group formulas that subtract instead of negating and adding):
+      - Neoverse-V3: 3.64× (≈ 182).
+      - Neoverse-N2: 3.82× (≈ 191) with clang, under the ceiling; 3.98× (≈ 199) with gcc, ~2% over.
+      - Apple M1 (virtual): 4.1–4.5× in recent runs; the VM is too noisy to place.
+      - Portable 9×57 C: 4.90× (≈ 245) on V3, 5.07× (≈ 253) on N2.
+      - Tried and dropped: Karatsuba, batched umulh, a one-chain madd reduction, a 9×57 asm port, a wider wNAF window (5 is best); NEON was ruled out by throughput probes.
+    - **Decided** (user, 2026-12-09): the weight may rest on assembly-only speed, measured against libsecp256k1 as built by default (x86-64 assembly on x86-64; portable C on ARM64, where upstream has no assembly).
     - Results from more machines are being collected with `bk/bench.sh`.
 - **Q8. Unknown SHRINCS version byte (49-byte key):** passes, as an upgrade hook.
 - **Q9. Hashing for the new curves** (see `bip-bk-schnorr.md` Rationale):
