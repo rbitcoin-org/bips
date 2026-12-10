@@ -140,7 +140,7 @@ On top of that they are at least as strong as secp256k1 on every SafeCurves-styl
 
 ### Performance
 
-Validation cost is dominated by variable-base scalar multiplication. The relative costs below are **estimates** for libsecp256k1-grade implementations. They are not benchmarks; benchmarks are future work and will be required before this curve's validation cost in consensus can be set.
+Validation cost is dominated by variable-base scalar multiplication. The relative costs below are **estimates** for libsecp256k1-grade implementations, made before any implementation existed. Measurements of libbkcurves, which fall inside them (bk383 2.2–2.8×, bk511 3.2–3.9× with assembly), are in bip-bk-tapscript (Validation weight).
 
 | Curve | Reduction | GLV | Estimated cost vs secp256k1 (absolute) | Per signature byte |
 |---|---|---|---|---|

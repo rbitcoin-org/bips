@@ -142,7 +142,9 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 - The `key_version` separates SHRINCS sighashes from those of every other key type.
 - The context string prevents cross-protocol use of signatures when the same SHRINCS key also signs messages outside Bitcoin transactions. Hardware signers can hard-code it.
 
-**Why 500.** Provisional. SHRINCS verification costs at most about 0.483 SHA-256 compressions per signature byte, against about 1.98 per byte for BIP340. Each SHRINCS check adds at least 603 bytes of budget (a 548-byte signature with its 3-byte length, plus the 51-byte key push and opcode), or 551 even when a key is reused. So a weight of 500 never exhausts a SHRINCS script. Benchmarks set the final value.
+**Why 500.** Provisional. SHRINCS verification costs at most about 0.483 SHA-256 compressions per signature byte, against about 1.98 per byte for BIP340. Each SHRINCS check adds at least 603 bytes of budget (a 548-byte signature with its 3-byte length, plus the 51-byte key push and opcode), or 551 even when a key is reused. So a weight of 500 never exhausts a SHRINCS script.
+
+Unlike bk signatures, a SHRINCS signature can never be copied: it is larger than 520 bytes, and the element rule forbids producing such an element. Each check therefore brings its own signature bytes, which fund the budget at a rate of verification work per byte about a quarter of BIP340's. The weight is not what bounds validation time; it only has to stay within the bytes each check adds. Benchmarks of a SHRINCS implementation will confirm the per-byte figure and set the final value.
 
 **Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
 

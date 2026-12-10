@@ -152,11 +152,13 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
 
 | Check | Cost per check | Free |
 |---|---|---|
-| bk383 | 100 | — |
-| bk511 | 200 → ~195? | — |
+| bk383 | **147** (decided 2026-12-10; ceiling) | — |
+| bk511 | **195** (decided 2026-12-10; ceiling) | — |
 | SHRINCS | 500 | — |
 | secp256k1 (unchanged) | 50 | — |
 
+- **Decided (user, 2026-12-10): 147 / 195, each at its n-of-n ceiling.** Measured worst cases (libbkcurves CI, 2026-12-10): bk383 2.76× portable C (138), bk511 3.89× assembly (194.7), both on Neoverse-N2 with gcc. Table in `bip-bk-tapscript.md` (Validation weight).
+- bk signatures (≤ 129 B) can be copied with `OP_DUP`, so the weight alone must cover verification time. SHRINCS signatures cannot be copied (element rule), so their bytes bound the time and 500 only has to stay under 551.
 - The high EC costs bound worst-case block validation time.
 - **"1 free" is not literal.** BIP342 makes the first secp256k1 check free by adding 50 to every input's budget (50 + witness size), not by exempting the first check. Before the existing tapscript budget, every new check is charged.
   - **Goal (TODO):** a cost per check that never exhausts n-of-n multisig and is fair according to benchmarks.
@@ -171,7 +173,7 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
   - SHRINCS `ctx` = a short fixed ASCII string (draft: `bitcoin/tapscript`).
   - Hash type follows BIP342: no trailing byte means SIGHASH_DEFAULT; an explicit trailing byte must be non-zero. Lengths: bk383 96/97, bk511 128/129, SHRINCS *S*/*S*+1, where the indicator byte fixes *S*.
   - Empty, invalid, and unknown-version handling, and OP_CODESEPARATOR, all as BIP342. An unknown SHRINCS version is still charged against the budget.
-- **Q11. Is the 49-byte SHRINCS key worth its byte? (open)** It fails closed only for keys in their 49-byte form. A raw 48-byte SHRINCS key misused in `OP_CHECKSIG` is still read as bk383. Options: (a) bare 48 + typed descriptors; (b) keep 49; (c) move an EC length instead. Recorded in both BIPs.
+- **Q11. Is the 49-byte SHRINCS key worth its byte? (open; user, 2026-12-10: leave open in the drafts and the Delving post)** It fails closed only for keys in their 49-byte form. A raw 48-byte SHRINCS key misused in `OP_CHECKSIG` is still read as bk383. Options: (a) bare 48 + typed descriptors; (b) keep 49; (c) move an EC length instead. Recorded in both BIPs.
 - **Q7. Staging — decided:** separate BIPs, each with its own deployment section marked TBD.
   - The 49-byte `OP_CHECKSIG` failure lives in the SHRINCS-opcode BIP, so it is in force whenever SHRINCS keys exist, whichever BIP deploys first.
 
@@ -187,7 +189,12 @@ Basis: `EvalScript` in vendored Core (`third_party/bitcoin`, interpreter.cpp).
    - **(ii)** tapscript key types 48/64: `bip-bk-tapscript.md` (drafted);
    - **(iii)** `OP_CHECKSHRINCS*` + element rule + 49-byte `OP_CHECKSIG` failure: `bip-checkshrincs.md` (drafted; opcodes 0xd2–0xd4, chosen to avoid #2360's 0xd0/0xd1 in c2);
    - P2MR = BIP 360 as is.
-5. **Reference implementation + benchmarks in rbitcoin.** Consensus area: ask first.
+5. **Reference implementations** (user, 2026-12-10: both):
+   - a Bitcoin Core branch with libbkcurves vendored, for reviewers;
+   - rbitcoin, for our node (consensus code: the user approves the change);
+   - script-level vectors shared by both and cross-checked.
+
+   Order (user, 2026-12-10): settle the weights (Q10) first, then the implementations.
 6. **Publish:** Delving → mailing list → bips PRs.
 
 ## 7. Delving 3338 posts 21–93: effect on our design

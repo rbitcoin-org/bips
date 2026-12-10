@@ -37,8 +37,8 @@ The rules below replace BIP342's *Rules for signature opcodes* for public keys o
 
 | Public key size | Key type | key_version | Signature sizes (without / with hash_type) | Validation weight per check |
 |---|---|---|---|---|
-| 48 bytes | bk383 | 0x01 | 96 / 97 | 100 (provisional) |
-| 64 bytes | bk511 | 0x02 | 128 / 129 | ≤ 195 (provisional) |
+| 48 bytes | bk383 | 0x01 | 96 / 97 | 147 |
+| 64 bytes | bk511 | 0x02 | 128 / 129 | 195 |
 
 ### Signature opcodes
 
@@ -56,11 +56,24 @@ When `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a pub
 
 ### Validation weight
 
-The weights are provisional. They will be set from benchmarks of constant-time, libsecp256k1-grade implementations, with two goals:
-1. The worst-case block validation time must not rise beyond today's.
+The weights meet two goals:
+1. The worst-case block validation time must not rise beyond today's. A check's weight must therefore be at least 50 times its verification time relative to a BIP340 check.
 2. An *n*-of-*n* script of a single key type must never exhaust its input's budget.
 
-For (2), each additional bk511 check with a SIGHASH_DEFAULT signature adds exactly 195 bytes to the witness: the 128-byte signature, its 1-byte length, and the 66-byte key push and opcode in the script. Any weight up to 195 satisfies (2); 195 is the ceiling, with no margin. For bk383 the figure is 147, so 100 satisfies it.
+For (2), each additional bk511 check with a SIGHASH_DEFAULT signature adds exactly 195 bytes to the witness: the 128-byte signature, its 1-byte length, and the 66-byte key push and opcode in the script. For bk383 the figure is 147: a 96-byte signature, its length byte, and a 50-byte key push and opcode. Each weight is set at its ceiling, the most that (2) allows.
+
+For (1), verification was measured in libbkcurves (key parsing plus verification, one core) against libsecp256k1 as Bitcoin Core builds it: with its x86-64 assembly on x86-64, portable C on ARM64. Ratios are from one CI job per machine, with gcc 13 and clang 18:
+
+| CPU | bk383 (portable C) | bk511 (8×64 assembly) |
+|---|---|---|
+| Intel Core Ultra 7 258V (gcc 15) | 2.52× | 3.19× |
+| Intel Xeon 6975P-C | 2.23–2.41× | 3.40–3.44× |
+| AMD EPYC 9V74 | 2.60–2.61× | 3.31–3.36× |
+| Arm Neoverse-V3 | — | 3.48–3.52× |
+| Arm Neoverse-N2 | 2.55–2.76× | 3.80–3.90× |
+| Weight / 50 | 2.94× | 3.90× |
+
+bk383 is under its weight everywhere, by 6% or more, without assembly. bk511 needs assembly to fit (portable C is 4.4–5.1×); on Neoverse-N2 with gcc it sits at its weight. The weight rests on assembly-optimized verification, as libsecp256k1's own figure does on x86-64.
 
 Goal (2) covers scripts with a distinct key per check. A script that reuses one key for many checks (for example, through `OP_DUP`) adds only the signature and a couple of opcodes per check, and can exhaust the budget. BIP342 instead sized 50 below a lone 64-byte signature, so that even key reuse never exhausts the budget. These weights cannot do that without undercharging verification.
 
