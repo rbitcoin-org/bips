@@ -109,19 +109,19 @@ Results, Intel Core Ultra 7 258V, gcc 15.3 -O2, one pinned core (parse+verify pe
     | AMD EPYC 9V74 | 3.70 / 3.64 | 3.31 / 3.36 |
     | Neoverse-V3 | 3.63 / 3.53 | 3.52 / 3.48 |
     | Neoverse-N2 | 3.97 / 3.83 | 3.89 / 3.80–3.82 |
-    | Apple M1 (virtual) | — / 4.24 | — / 3.89 (noisy) |
+    | Apple M1 (virtual) | not placeable: an A/A pair differed by 12% | |
 
   - Absolute µs per verify, same run: Xeon 99.7, V3 109.3, N2 134.5, EPYC 118.1; libsecp256k1 29.0, 31.1, 34.5 and 35.7.
-  - The two Neoverse-N2 runners agree to 0.03% in one job, and A/A pairs (the same build twice) agree as closely.
+  - On Neoverse-N2 the two runners agree to 0.03% in one job, and so do A/A pairs (the same build twice). On x86 an A/A pair differed by up to 0.6%.
   - Measured and not taken: sqr out of line (−0.6% on N2), no `sqr_n` (−0.7%), a wider `WINDOW_A` of 6 (+0.2% on N2, mixed on x86, and the window is shared with bk383).
   - Neoverse-N2 is flag-bound: about one consumed carry-flag write per cycle, which caps operand scanning.
-  - Tried and dropped (lab branch `lab/arm64`): comba with two accumulators, Karatsuba, split halves, batched umulh, a one-chain madd reduction, a 9×57 asm port; NEON ruled out by probes. A wider wNAF window (6, 7) is slower.
-- **Open:** the weight is a consensus number. At `eeadc90` the assembly path clears the 195 ceiling (3.90×) on every CPU measured:
+  - Tried and dropped (lab branch `lab/arm64`): comba with two accumulators, Karatsuba, split halves, batched umulh, a one-chain madd reduction, a 9×57 asm port; NEON ruled out by probes. A wider wNAF window: 7 is slower; 6 is within ±0.2% (below).
+- **Open:** the weight is a consensus number. At `eeadc90` the assembly path is within the 195 ceiling (3.90×) on every CPU measured. Neoverse-N2 with gcc sits at the ceiling (194.7):
   - Lunar Lake: 3.19×, 18% margin.
   - AMD EPYC 9V74: 3.31–3.36×, 14–15%.
   - Intel Xeon 6975P-C: 3.40–3.44×, 12–13%.
   - Neoverse-V3: 3.48–3.52×, 10–11%.
-  - Neoverse-N2: 3.89× with gcc, 0.2%; 3.80–3.82× with clang, 2–3%.
+  - Neoverse-N2: 3.89× with gcc (at the ceiling); 3.80–3.82× with clang, 2–3%.
 
   N2's mul and sqr (37.1 / 28.3–29.0 ns) did not move through this work; there the multiply pipes are the bound. The weight may rest on assembly speed (user, 2026-12-09). Portable C clears it nowhere.
 
