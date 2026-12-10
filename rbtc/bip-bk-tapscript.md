@@ -73,7 +73,9 @@ For (1), verification was measured in libbkcurves (key parsing plus verification
 | Arm Neoverse-N2 | 2.55–2.76× | 3.80–3.90× |
 | Weight / 50 | 2.94× | 3.90× |
 
-bk383 is under its weight everywhere, by 6% or more, without assembly. bk511 needs assembly to fit (portable C is 4.4–5.1×); on Neoverse-N2 with gcc it sits at its weight. The weight rests on assembly-optimized verification, as libsecp256k1's own figure does on x86-64.
+bk383 is under its weight everywhere, by 6% or more, without assembly.
+
+bk511 meets goal (1) only where libbkcurves verifies it with assembly: x86-64 with the BMI2 and ADX instructions (Intel since Broadwell, AMD since Zen) and ARM64, built by gcc or clang. On Neoverse-N2 with gcc it sits exactly at its weight. Elsewhere, libbkcurves uses its portable C, at 4.4–5.1×. On those machines a block of n-of-n bk511 checks takes up to about 30% longer to validate than today's worst case. The figure for secp256k1 likewise rests on libsecp256k1's assembly on x86-64.
 
 Goal (2) covers scripts with a distinct key per check. A script that reuses one key for many checks (for example, through `OP_DUP`) adds only the signature and a couple of opcodes per check, and can exhaust the budget. BIP342 instead sized 50 below a lone 64-byte signature, so that even key reuse never exhausts the budget. These weights cannot do that without undercharging verification.
 
@@ -122,6 +124,10 @@ TBD.
 The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript), which vendors libbkcurves.
 
 A second implementation, in [rbitcoin](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (draft), uses libbkcurves at the same commit and passes the same vectors.
+
+## Acknowledgements
+
+fractalencrypt independently reviewed the curves, their selection rule, bip-bk-schnorr and bip-bk-tapscript, and their corrections improved all three documents.
 
 ## Copyright
 

@@ -205,10 +205,10 @@ The ranking is structural:
 
 | Property | bk383 | bk511 | Method |
 |---|---|---|---|
-| *p* prime | proven | proven | ECPP certificate (PARI `primecert`, re-checked with `primecertisvalid`) |
-| *n* prime, cofactor 1 | proven | proven | ECPP; *n*·*G* = ∞; order cross-checked with PARI `ellcard` |
+| *p* prime | proven | proven | ECPP certificate in [bk/certs](bk/certs) |
+| *n* prime, cofactor 1 | proven | proven | ECPP certificate; *n*·*G* = ∞; order cross-checked with PARI `ellcard` |
 | Not anomalous (*n* ≠ *p*) | yes | yes | direct |
-| Quadratic twist | 3·*P*<sub>382</sub>, proven | 3·*P*<sub>510</sub>, proven | ECPP on the cofactor |
+| Quadratic twist | 3·*P*<sub>382</sub>, proven | 3·*P*<sub>510</sub>, proven | ECPP certificate on the prime *q* |
 | Rho (with the order-6 automorphism speedup) | 2<sup>190.5</sup> | 2<sup>254.5</sup> | √(π*n*/12) |
 | Twist rho | 2<sup>189.7</sup> | 2<sup>253.7</sup> | √(π*q*/12), on the twist's largest prime-order subgroup |
 | Embedding degree ord<sub>*n*</sub>(*p*) | exactly (*n* − 1)/10 | exactly *n* − 1 | full factorization of *n* − 1, all factors proven prime |
@@ -247,7 +247,7 @@ The independent search reproduces the rule's first hit at every size from 376 to
 - |det| = *n*;
 - 20,000 random scalar splits, all within 191 or 255 bits.
 
-The search scripts, the ECPP certificates, and the verification kit are to be published with this BIP.
+[bk/certs](bk/certs) holds ECPP primality certificates for *p*, *n* and the twist's *q* of both curves, and for the two large factors of bk511's *n* − 1. Each comes in Primo format and in PARI's. `verify_primo.py` checks them with the Python standard library alone, and `check_certs.gp` with PARI. The search scripts are to be published with this BIP.
 
 ## Reference implementation
 
@@ -259,6 +259,10 @@ The search scripts, the ECPP certificates, and the verification kit are to be pu
 - the single spare bit.
 
 libbkcurves, a port of libsecp256k1 to both curves, is the C implementation that Bitcoin Core and rbitcoin use for bip-bk-tapscript; its benchmarks are in bip-bk-tapscript (Validation weight).
+
+## Acknowledgements
+
+fractalencrypt independently reviewed the curves, their selection rule, bip-bk-schnorr and bip-bk-tapscript, and their corrections improved all three documents.
 
 ## Copyright
 

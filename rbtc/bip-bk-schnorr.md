@@ -166,6 +166,8 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 
 This document follows the structure and much of the rationale of BIP340 by Pieter Wuille, Jonas Nick and Tim Ruffing.
 
+fractalencrypt independently reviewed the curves, their selection rule, bip-bk-schnorr and bip-bk-tapscript, and their corrections improved all three documents.
+
 ## Copyright
 
 This document is licensed under the 2-clause BSD license.

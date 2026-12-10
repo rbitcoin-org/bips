@@ -31,7 +31,7 @@ Curve: E: y^2 = x^3 + 14 over F_p, a = 0.
 | trace t | 0x162c3a0c7df70d21f2a4d23fad59acf87e2afeeade70bf901 (193 bits) |
 | rho security (with order-6 automorphisms) | 2^190.53 |
 | quadratic twist | 3 * P382, rho 2^189.74 (prime subgroup) |
-| p, n primality | proven (ECPP certificates in verify-kit/work/certs) |
+| p, n primality | proven (ECPP certificates in bk/certs) |
 | embedding degree | exact = 0xccccccccccccccccccccccccccccccccccccccccccccccca952d65269a7eafce22b7c66eaa3b80c02ee6821cf490451 |
 | generator rule | smallest x>=1 with x^3+b square mod p; even y (BIP340 lift_x) |
 
@@ -71,7 +71,7 @@ Curve: E: y^2 = x^3 + 3 over F_p, a = 0.
 | trace t | 0x956e6fbf440428bacd4547270492ffb2abf83f6a5729f24bcf054445a04c6a33 (256 bits) |
 | rho security (with order-6 automorphisms) | 2^254.53 |
 | quadratic twist | 3 * P510, rho 2^253.74 (prime subgroup) |
-| p, n primality | proven (ECPP certificates in verify-kit/work/certs) |
+| p, n primality | proven (ECPP certificates in bk/certs) |
 | embedding degree | exact = n - 1 = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6a919040bbfbd74532bab8d8fb6d004d5407c095a8d60db430fabbba5bbd6c68 (n-1 = 2^3 · 3^2 · 1451 · 2011010467 · 2306037724141815431563 · 5884780700394733652945328195658870697 · 2351347696777653821414374726748581307831974357408568509450034256312608763577896599, all proven prime) |
 | generator rule | smallest x>=1 with x^3+b square mod p; even y (BIP340 lift_x) |
 
