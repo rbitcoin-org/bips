@@ -117,7 +117,7 @@ TBD.
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test` (see bip-checkshrincs). Entries whose comment starts with `bk/` cover, for each curve: explicit `SIGHASH_ALL`, hash type 0x00, signatures over `key_version` 0 and over the other curve's, an altered *s*, lengths 2L − 1 and 2L + 2, empty signatures with `OP_CHECKSIG` and `OP_CHECKSIGADD`, a key that is not a point, n-of-n at the weight ceiling, key reuse that exhausts the budget, budgets of exactly 0 and −1, and the deployment inactive. Entries starting with `p2mr/` include bk383 keys in P2MR leaves.
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test` (see bip-checkshrincs). Entries whose comment starts with `bk/` cover, for each curve: explicit `SIGHASH_ALL`, hash type 0x00, signatures over `key_version` 0 and over the other curve's, an altered *s*, lengths 2L − 1 and 2L + 2, empty signatures with `OP_CHECKSIG` and `OP_CHECKSIGADD`, `OP_CHECKSIGVERIFY` with a valid signature (it pushes nothing) and with an empty one (it fails), a key that is not a point, n-of-n at the weight ceiling, key reuse that exhausts the budget, budgets of exactly 0 and −1, and the deployment inactive. Entries starting with `p2mr/` include bk383 keys in P2MR leaves.
 
 ## Reference implementation
 

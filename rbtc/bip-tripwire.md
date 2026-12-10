@@ -144,6 +144,8 @@ The functional test `feature_tripwire.py` trips each length by spending its trip
 
 The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript).
 
+A second implementation, in [rbitcoin](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (draft), passes the same vectors. It keeps trips as one record per tripping block, holding the block's hash, and derives each block's tripped lengths from its ancestors' records.
+
 ## Copyright
 
 This document is licensed under the 2-clause BSD license.
