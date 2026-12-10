@@ -5,7 +5,7 @@ Status: draft outline, 2026-12-10; Core reference branch and rbitcoin draft PR p
 ## 0. Where the other proposal stands (to verify in step 2)
 
 Source: Delving "Design for a Bitcoin cryptography upgrade" (topic 3338, posts 1–113),
-the SHRINCS draft (`SHRINCS/shrincs-bip` @ f6ec72b), and BIP 360 (P2MR).
+the SHRINCS draft (`SHRINCS/shrincs-bip` @ f6ec72b; since submitted as bitcoin/bips#2407, version 0.2.0, with the same verifier), and BIP 360 (P2MR).
 
 - **Output:** a new segwit version committing to a Merkle root of tapscript-like leaves ("like P2MR"). There is no key path.
 - **Two leaf versions:** PQC leaves and ECC leaves.

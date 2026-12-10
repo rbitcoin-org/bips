@@ -22,7 +22,7 @@ The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provi
 
 ## Motivation
 
-SHRINCS ([draft specification](https://github.com/SHRINCS/shrincs-bip/blob/5a6878a/SHRINCS.md), pinned at commit `5a6878a`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
+SHRINCS ([draft BIP](https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md), version 0.2.0, submitted as [bitcoin/bips#2407](https://github.com/bitcoin/bips/pull/2407) and pinned at its commit `7bfbd44`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
 
 Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
@@ -51,7 +51,7 @@ A tapscript SHRINCS public key is exactly 49 bytes: a version byte *v* followed 
 | 0x00 | SHRINCS, with the parameters and algorithms of the SHRINCS specification | 0x03 |
 | any other | unknown SHRINCS version (upgrade hook) | — |
 
-The SHRINCS specification is pinned to commit `5a6878a` of `SHRINCS/shrincs-bip` until the SHRINCS BIP is assigned a number. The signature-length rule below restates that commit's `shrincs_verify` length checks and must track the specification.
+The SHRINCS specification is pinned to version 0.2.0 (commit `7bfbd44` of bitcoin/bips#2407) until the SHRINCS BIP is assigned a number. Its keys are 48 bytes; the version byte above is this document's, and keeps SHRINCS keys disjoint from 48-byte bk383 keys. Its `shrincs_verify` accepts exactly the signatures of the earlier `SHRINCS/shrincs-bip` draft (`5a6878a`) these opcodes were first written against. The signature-length rule below restates `shrincs_verify`'s length checks and must track the specification.
 
 ### Opcode semantics
 
@@ -186,7 +186,7 @@ Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid ent
 
 ## Reference implementation
 
-The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the reference implementation of the pinned commit.
+The `rbtc/bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/rbtc/bk-tapscript). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the SHRINCS reference implementation, whose `shrincs_verify` is unchanged in the pinned version.
 
 A second implementation, in [rbitcoin](https://github.com/rbitcoin-org/rbitcoin/pull/2451) (draft), has its own SHRINCS verifier in Rust and passes the same vectors.
 
