@@ -14,7 +14,7 @@
 This document specifies Schnorr signatures over the bk383 and bk511 curves (see [bip-bk-curves](bip-bk-curves.md)). The design follows BIP340 closely, with four differences:
 
 - **Full points with parity.** Public keys and nonce points are encoded as full points, with the *y* parity in each curve's spare top bit. There is no implicit-even-*y* convention.
-- **Full-width hashing to scalars.** The challenge and the nonce are full-width scalars: *L* bytes of RFC 9380's `expand_message_xmd` with SHA-256, masked to bitlen(*n*) bits and reduced mod *n*. SHA-256 remains the only hash function.
+- **Full-width hashing to scalars.** The challenge and the nonce are full-width scalars: the first *L* bytes of two concatenated BIP340 tagged hashes, masked to bitlen(*n*) bits and reduced mod *n*. SHA-256 remains the only hash function.
 - **Arbitrary-length messages.**
 
 | | bk383 | bk511 |
@@ -30,7 +30,7 @@ How these signatures are used in transactions (opcodes, key lengths, sighash, va
 See bip-bk-curves for why the curves exist.
 
 This scheme reuses as much of BIP340 as possible:
-- domain-separated hashing (RFC 9380 DSTs in place of BIP340's tagged hashes);
+- domain-separated hashing (BIP340 tagged hashes, with the curve name and a half index in the tag);
 - auxiliary randomness mixed into nonce derivation;
 - batch verifiability;
 - strong unforgeability;
@@ -46,8 +46,9 @@ All notation of bip-bk-curves applies. In addition:
 
 - `C` is one of bk383 or bk511, and *name* is its tag prefix: `BK383` or `BK511`.
 - `||` is byte-string concatenation, and ⊕ is bytewise XOR.
-- *expand(msg, DST, len)* is `expand_message_xmd` from RFC 9380 section 5.3.1, instantiated with SHA-256. DSTs are ASCII strings.
-- *hash_to_scalar(tag, x)* = (*int(expand(x, name || "/" || tag, L))* mod 2<sup>bitlen(*n*)</sup>) mod *n*. That is, the top bit of the *L*-byte output is cleared before reduction.
+- *tagged_hash(tag, x)* = SHA256(SHA256(*tag*) || SHA256(*tag*) || *x*), where *tag* is an ASCII string and both hashes run on bytes. This is BIP340's tagged hash. SHA256(*tag*) can be precomputed per tag.
+- A half tag is the ASCII string *name* || `"/"` || *tag* || `"/"` || *i*, where the purpose *tag* is `nonce`, `challenge`, or `aux`, and *i* is the character `0` or `1`. The twelve tags are `BK383/nonce/0`, `BK383/nonce/1`, `BK383/challenge/0`, `BK383/challenge/1`, `BK383/aux/0`, `BK383/aux/1`, and the six `BK511/…` strings of the same form.
+- *hash_to_scalar(tag, x)* = (*int*((*H*<sub>0</sub> || *H*<sub>1</sub>)[0:*L*]) mod 2<sup>bitlen(*n*)</sup>) mod *n*, where *H*<sub>0</sub> = *tagged_hash*(*name* || `"/"` || *tag* || `"/0"`, *x*) and *H*<sub>1</sub> = *tagged_hash*(*name* || `"/"` || *tag* || `"/1"`, *x*). The concatenation is 64 bytes. bk383 keeps the first *L* = 48 bytes; bk511 keeps all *L* = 64. The reduction mod 2<sup>bitlen(*n*)</sup> clears the top bit of that *L*-byte string before the reduction mod *n*.
 
 ### Public key generation
 
@@ -67,7 +68,7 @@ Inputs:
 
 1. Let *d* = *int(sk)*. Fail if *d* = 0 or *d* ≥ *n*.
 2. Let *P* = *d·G* and *pk* = *encode_point(P)*.
-3. Let *t* = *sk* ⊕ *expand(a, name || "/aux", L)*.
+3. Let *t* = *sk* ⊕ (*tagged_hash*(*name* || `"/aux/0"`, *a*) || *tagged_hash*(*name* || `"/aux/1"`, *a*))[0:*L*].
 4. Let *k* = *hash_to_scalar("nonce", t || pk || m)*. Fail if *k* = 0.
 5. Let *R* = *k·G* and *r* = *encode_point(R)*.
 6. Let *e* = *hash_to_scalar("challenge", r || pk || m)*.
@@ -77,7 +78,7 @@ Inputs:
 
 As in BIP340:
 - the auxiliary data should be fresh randomness where available, and all-zero is acceptable otherwise;
-- other nonce derivations are permitted when they produce *k* uniformly at random from the signer's perspective and never reuse *k* across different messages.
+- other nonce derivations are permitted when they produce *k* uniformly at random from the signer's perspective and never reuse *k* across different messages. A derivation whose secret nonce seed is narrower than bitlen(*n*) bits reintroduces a multi-target cap of about 2<sup>seedbits</sup>/*T* across *T* collected signatures, the attack in "Why two tagged hashes" below.
 
 ### Verification
 
@@ -132,10 +133,14 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 - **The cost is the collision bound.** Any SHA-256-based challenge has a 2<sup>128</sup> collision bound, however wide its output.
   - That matters where *R* is fixed before the message, as in MuSig2- or FROST-style preprocessing. There an attacker who controls the message can look for two messages with equal challenges.
   - In Bitcoin transactions the message is itself a SHA-256 sighash, and txids and Merkle roots are SHA-256. Transaction-level collisions are therefore already bounded at 2<sup>128</sup>, and a wider hash in the challenge alone would not raise that.
-- **The resulting claim is limited:** these curves raise the cost of discrete logarithms and key recovery to 2<sup>190</sup>–2<sup>254</sup>, while hash-collision security stays at Bitcoin's existing 2<sup>128</sup>.
-- `expand_message_xmd` is the standardized SHA-256 construction for wide uniform output. It hashes the message once, and its fixed 64-byte zero prefix can be precomputed as a midstate.
+- **The resulting claim is limited:** these curves raise the cost of discrete logarithms and key recovery to 2<sup>190</sup>–2<sup>254</sup> (rho 2<sup>190.5</sup> and 2<sup>254.5</sup> in bip-bk-curves), while hash-collision security stays at Bitcoin's existing 2<sup>128</sup>. The key-recovery half of that claim needs the nonce, the challenge, and the auxiliary mask to each carry about bitlen(*n*) bits of entropy.
+- **Two SHA-256 outputs do not meaningfully raise the collision bound.** A collision in the concatenation of two SHA-256 hashes costs about 2<sup>135</sup> by Joux's multicollision attack, not 2<sup>256</sup>. The 2<sup>128</sup> statement above stands. The second hash buys output entropy and preimage width, not collision resistance.
 
-**Why masking with *expand* rather than a single tagged hash.** BIP340 XORs a 32-byte hash of the auxiliary data into a 32-byte key. Here the key is 48 or 64 bytes, and *expand* produces a full-length mask without repeating bytes.
+**Why two tagged hashes.** A single 32-byte tagged hash returns 256 bits. So does `expand_message_xmd` (RFC 9380, SHA-256), despite the wider string it returns: it compresses the whole input into one 256-bit block *b*<sub>0</sub>, and every later output block depends only on *b*<sub>0</sub> and the public domain-separation tag. The nonce *k*, the challenge *e*, and the auxiliary mask are then each a public function of a single 256-bit value.
+
+On bk511 that is a multi-target key recovery. An attacker who collects *T* signatures enumerates candidates for *b*<sub>0</sub>, recomputes the nonce *k* from that block alone, computes *k*·*G*, and looks the resulting *r* up in a table of those signatures. A hit gives *k*, and then *d* = (*s* − *k*)·*e*<sup>−1</sup> mod *n*. The work is about 2<sup>256</sup>/*T* scalar multiplications, about 2<sup>265</sup>/*T* group operations. That group-operation cost drops below bk511's rho bound of 2<sup>254.5</sup> once *T* is past about 2<sup>11</sup> signatures, which undercuts a 2<sup>254</sup> key-recovery claim. The same cost stays above bk383's rho of 2<sup>190.5</sup> until *T* passes about 2<sup>74.5</sup>, so bk383 is unaffected in practice.
+
+Each half here is an independent tagged hash of the full input, under its own tag (`…/0` and `…/1`). The *L*-byte string is not a public function of one 256-bit intermediate, and neither is the auxiliary mask, which is the same pair of hashes XORed into *sk*. The input is hashed twice. The two tag midstates differ, so a single midstate cannot cover both halves, but each midstate is precomputable. For a 32-byte sighash the extra compression is negligible.
 
 **Why the tags include the curve name.** Domain separation between curves. The same secret key bytes used on both curves, or a signature moved between them, cannot produce related challenges or nonces.
 
@@ -147,7 +152,6 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 - [gen_vectors.py](bip-bk-schnorr/gen_vectors.py) generates [test-vectors.csv](bip-bk-schnorr/test-vectors.csv): 16 vectors per curve.
   - Valid signatures cover secret keys 3 and *n* − 1, both public-key parities, both *R* parities, and empty, 1-byte, 32-byte and 100-byte messages.
   - The generator also checks that batch verification accepts the valid set and rejects it when one message is altered.
-  - `reference.py` checks `expand_message_xmd` against the RFC 9380 Appendix K.1 known-answer vectors.
   - No vector exercises a masked hash value ≥ *n*. One occurs with probability about 2<sup>−190</sup>, so none can be constructed.
   - Invalid cases:
     - a flipped public-key parity bit;
