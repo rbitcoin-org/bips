@@ -261,7 +261,7 @@ The rules below are applied in this order. Items 1–3 fix the shape, the prime 
 8. **Scalar range.** *n* < *p*, so scalars keep the same spare top bit as field elements.
 9. **Twist criterion.** The quadratic twist must have order 3·*q* with *q* prime, the best possible for these curves. This is the only condition added beyond those that generate secp256k1.
 10. **First hit.** The scan takes the first (*c*, *b*) found, scanning *c* first and then *b*.
-11. **Post-selection checks (not filters).** The CM discriminant is −3 for every *j* = 0 curve, so it cannot separate candidates. The embedding degree was computed and reported for the candidates; it was not a selection condition. TODO: confirm that neither the embedding degree nor any other property was used to choose between candidates.
+11. **Post-selection checks (not filters).** The CM discriminant is −3 for every *j* = 0 curve, so it cannot separate candidates. The embedding degree and the other CM and embedding checks did not influence selection or rejection. They are reported checks only.
 12. **Generator.** *G* = (*x*<sub>0</sub>, *y*), where *x*<sub>0</sub> is the smallest positive integer for which *x*<sub>0</sub><sup>3</sup> + *b* is a square mod *p*, and *y* is the even square root (BIP340's lift_x). The two curves get different *x*<sub>0</sub> because this depends on *p* and *b*:
     - bk383 (*b* = 14): *x* = 1 gives 1 + 14 = 15, and *x* = 2 gives 8 + 14 = 22; neither is a square mod *p*. *x* = 3 gives 27 + 14 = 41, which is a square. So *G* = lift_x(3).
     - bk511 (*b* = 3): *x* = 1 gives 1 + 3 = 4 = 2<sup>2</sup>, a square. So *G* = lift_x(1) = (1, 2).
@@ -325,18 +325,28 @@ Reasons, as recorded:
 - ***b* = 7 at 383 and 511.** These give *c* = 10386889 and *c* = 172034737, with fold constants of 25 and 29 bits, against 22 and 27 bits for the smallest-*b* curves. The smallest-*b* rule is just as rigid and yields the smaller *c*.
 - **Later hits at the same size.** They come after the first hit in scan order, so the rule does not reach them.
 - **Full 384- and 512-bit sizes.** Other proposals at these sizes (Finney-384, yelhousni and callebtc secp384k1, Roasbeef's secp512k1) use every bit, leaving no spare bit for parity (see Why not other curves).
-- TODO: record whether the embedding degree of any candidate played a part in rejecting it.
+- **Embedding degree.** The embedding degree and the other CM and embedding checks did not influence selection or rejection. They are reported checks only.
 
-#### Order in which the choices were made
+#### How the choices were settled
 
-1. Keep secp256k1's shape and the GLV endomorphism (items 1, 2 and 5).
-2. Size: the archive records 381/509 (3 spare bits) as the previous recommendation, and its summary recommends 383/511 because one flag bit is enough. The archive was generated on 2026-12-09 and tabulates all 16 sizes, so the candidates at all 16 sizes were known by then. TODO: confirm when the one-flag-bit requirement was set relative to computing the candidates.
-3. Smallest *b* rather than *b* = 7, because it gives a smaller *c*. This compares outputs of both rules, so it was made after seeing them.
-4. The twist criterion (item 9).
-5. TODO: give the dates or the sequence of steps 2–4, and say whether the twist criterion was fixed before or after the candidates were computed.
-6. TODO: say whether any other choice (for example the prime form 2<sup>*k*</sup> − *c*, or the generator rule) was settled after seeing outputs.
+The target size was always about 384 bits and about 512 bits, with at least one spare flag bit. Early on we expected to want 3–8 flag bits, and we went back and forth on the bit count over several iterations. Once both the 383-bit and 511-bit candidates looked good, and it was clear that a single flag bit (the *y* parity) is enough, we chose maximum curve bits with the minimum number of flag bits. We could not justify giving up curve bits for extra flag bits. The one-flag-bit rule was settled after the candidate tables for multiple sizes had been seen.
 
-The plausible space of variants of this procedure is estimated at about 2<sup>9</sup>–2<sup>10</sup>. For comparison, the BADA55 analysis counts 294912 ≈ 2<sup>18</sup> choices that an author of a "minimal" curve standard can plausibly argue for ([How to manipulate curve standards](https://bada55.cr.yp.to/bada55-20150927.pdf), §6.9). TODO: list the variants counted in the 2<sup>9</sup>–2<sup>10</sup> estimate.
+The twist criterion was adopted as soon as we learned of it, and it was never relaxed.
+
+The *b* rule was settled gradually. We first leaned toward reusing secp256k1's *b* = 7, then concluded that a small *c*, for implementation usability, mattered more than matching secp256k1's *b*, so we chose smallest *b* over *b* = 7. That choice was made after the *b* = 7 and smallest-*b* candidates had been compared.
+
+The prime form 2<sup>*k*</sup> − *c* and the generator rule were not chosen after seeing outputs.
+
+The variants counted in the estimate of about 2<sup>9</sup>–2<sup>10</sup> are:
+
+- 8 sizes per security level;
+- the prime template (2<sup>*k*</sup> − *c* versus 2<sup>*k*</sup> − 2<sup>32</sup> − *c*);
+- the *b* rule (smallest *b* versus *b* = 7);
+- the twist clause on or off;
+- *p* ≡ 3 (mod 4) required or not;
+- scan order.
+
+That is about 2<sup>8</sup> per level, or about 2<sup>9</sup>–2<sup>10</sup> overall. For comparison, the BADA55 analysis counts 294912 ≈ 2<sup>18</sup> choices that an author of a "minimal" curve standard can plausibly argue for ([How to manipulate curve standards](https://bada55.cr.yp.to/bada55-20150927.pdf), §6.9).
 
 #### Reproducing the selection
 
