@@ -59,6 +59,8 @@ Input: a secret key *sk*, an *L*-byte string.
 
 No negation is applied. The public key encodes the point *d·G* itself, including its *y* parity.
 
+Generating a secret key: drawing a uniform (8*L* − 1)-bit value (equivalently, *L* random bytes with the top bit cleared) and rejecting *d* = 0 or *d* ≥ *n* is acceptable; the rejection probability is about 2<sup>−190.5</sup> (bk383) or 2<sup>−255.8</sup> (bk511). Reducing a uniform value of at least bitlen(*n*) bits mod *n* is also acceptable. In either case the secret key must carry full-width entropy; see bip-bk-curves, Security (Known limitations), "Key derivation must be full-width".
+
 ### Default signing
 
 Inputs:
@@ -79,6 +81,8 @@ Inputs:
 As in BIP340:
 - the auxiliary data should be fresh randomness where available, and all-zero is acceptable otherwise;
 - other nonce derivations are permitted when they produce *k* uniformly at random from the signer's perspective and never reuse *k* across different messages. A derivation whose secret nonce seed is narrower than bitlen(*n*) bits reintroduces a multi-target cap of about 2<sup>seedbits</sup>/*T* across *T* collected signatures, the attack in "Why two tagged hashes" below.
+- Signers MUST NOT derive nonces solely from a secret narrower than the curve's security target. For example, a 32-byte random value with no secret key mixed in caps bk511 multi-target key recovery at about 2<sup>265</sup>/*T* group operations, whatever hash is used.
+- Signers SHOULD use secret-key-hedged derivation, as Default signing does by mixing *sk* into *t*. Multi-party nonce protocols such as MuSig2 SHOULD use *L*-byte session randomness.
 
 ### Verification
 
@@ -121,6 +125,8 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 **Why hash to full-width scalars.**
 - A 256-bit challenge would cover only a 2<sup>−127</sup> or 2<sup>−255</sup> fraction of the scalar space. No attack is known that exploits that, but it leaves an unanalyzed structure: challenges that are tiny relative to *n*. Full-width challenges remove the question at the cost of a few SHA-256 compressions per verification.
 - **Nonces must be full-width.** A 256-bit nonce would leave the top 127 or 255 bits of *k* at zero, and lattice attacks recover *d* from a handful of signatures with nonces that biased.
+  - Implementations MUST derive *k* from at least bitlen(*n*) bits of hash output. Deriving *k* from a single 32-byte tagged hash, or writing a 32-byte nonce into an *L*-byte buffer, leaves known bits in *k*: 127 or 255 zero bits at the top if the 32 bytes sit at the bottom, or 128 or 256 known bits at the bottom if they sit at the top. Either way, lattice attacks recover the secret key from about 3 signatures.
+  - This is the failure behind CVE-2024-31497 in PuTTY's P-521 ECDSA, where nonces with 9 leading zero bits let the key be recovered from about 60 signatures ([write-up](https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/vuln-p521-bias.html)).
 
 **Why masking and reducing is enough.**
 - Both group orders lie just below a power of two: 2<sup>383</sup> − *n* ≈ 2<sup>192.5</sup> and 2<sup>511</sup> − *n* ≈ 2<sup>255.2</sup>.

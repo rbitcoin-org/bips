@@ -119,6 +119,8 @@ The all-zero string never decodes. *x* = 0 is not on either curve: if *b* were a
 
 Implementations MUST validate every input point as `decode_point` does. *E*'s other four sextic twists have orders with small factors (see Security). An implementation that skips the curve-equation check, or that operates on points not obtained from `decode_point`, can leak secret keys through invalid-curve attacks.
 
+With *p* ≡ 3 (mod 4), `decode_point` computes *y* = *c*<sup>(*p*+1)/4</sup> mod *p* for every *x*. If the *y*<sup>2</sup> ≡ *c* (mod *p*) check is skipped, an *x* for which *x*<sup>3</sup> + *b* is not a square yields a point on the quadratic twist, whose order is 3·*P*<sub>382</sub> (bk383) or 3·*P*<sub>510</sub> (bk511). The twist's cofactor 3 limits the leak to at most about 1.58 bits per query, and twist rho is 2<sup>189.7</sup> and 2<sup>253.7</sup> (see Security), so this case is far less damaging than the sextic twists. The MUST above still applies. The "public-key *x* not on the curve" and "*R* not on the curve" vectors in [bip-bk-schnorr](bip-bk-schnorr.md) test this check.
+
 ## Rationale
 
 ### Design goals
@@ -231,9 +233,140 @@ Known limitations:
 - **SafeCurves criteria that secp256k1 also fails remain failed.**
   - There is no Montgomery or Edwards form, so no Montgomery ladder and no complete Edwards formulas. Complete Renes–Costello–Batina formulas for *a* = 0 exist (constant 3*b*).
   - There is no Elligator-style indistinguishability.
+  - Both curves also fail the SafeCurves CM-discriminant criterion, which requires |*D*| > 2<sup>100</sup> ([SafeCurves: CM field discriminants](https://safecurves.cr.yp.to/disc.html)). Their CM discriminant is *D* = −3, so |*D*| = 3, as for secp256k1.
+- **The hedge is correlated with secp256k1 on *j* = 0.** Both curves share *j* = 0 and CM discriminant −3 with secp256k1, including the order-6 automorphism behind GLV. Any attack specific to *j* = 0 curves would apply to secp256k1 and to these curves alike, so they do not hedge against that class of attack. Some regulators treat *j* = 0 curves with suspicion for this kind of reason; see Koshelev and Sansò, [Endomorphisms for Faster Cryptography on Elliptic Curves of Moderate CM Discriminants](https://eprint.iacr.org/2024/1985).
 - **Limb headroom.** A single spare bit leaves saturated 64-bit-limb implementations almost no room for lazy additions. Unsaturated limbs (8×52 = 416 bits for bk383, 10×52 = 520 bits for bk511) give more headroom than secp256k1's 5×52 layout.
 - **Key derivation must be full-width.** A secret key derived from a 256-bit seed or BIP32 scalar and padded into the group lies in a known interval of size 2<sup>256</sup>, where generic discrete logarithms cost about 2<sup>128</sup>. That would forfeit what the larger curves add. Hierarchical derivation for these curves needs its own full-width, curve-separated rules for chain codes, public derivation and fingerprints. Descriptors, PSBT and hardware signers, which assume 32-byte scalars, need the same. That work is outside this BIP.
 - **Quantum attacks.** Neither curve resists a quantum computer large enough to run Shor's algorithm at these sizes.
+
+### Rigidity disclosure
+
+This section records how bk383 and bk511 were selected, so that the choices can be checked and reproduced.
+
+#### Search space
+
+The search covered 16 bit lengths, *k* = 376–383 and *k* = 504–511, under two rules for *b*: the smallest-*b* rule stated in Selection rule, and the same rule with *b* fixed at 7 (the rule behind Roasbeef's Finney-384 and secp512k1). That is 32 candidates in all. At *k* = 377, 504 and 506 the *b* = 7 candidate is the same curve as the smallest-*b* candidate (isomorphic, with the same *p* and *n*), so there are 29 distinct curves.
+
+#### Rules and their precedence
+
+The rules below are applied in this order. Items 1–3 fix the shape, the prime form and the size; items 4–10 are the search; item 11 lists checks reported for the output; item 12 fixes the generator.
+
+1. **Curve shape.** *y*<sup>2</sup> = *x*<sup>3</sup> + *b* (*a* = 0, *j* = 0), the shape of secp256k1, so that its implementation techniques and the GLV endomorphism carry over.
+2. **Prime form.** *p* = 2<sup>*k*</sup> − *c*, a pseudo-Mersenne prime, so reduction is one fold by the small constant *c*.
+3. **Bit length *k*.** Field elements and scalars are serialized in 48 bytes (*k* = 376–383) or 64 bytes (*k* = 504–511). One spare top bit is needed, for the *y* parity. 383 and 511 are the largest sizes that leave one spare bit in both field elements and scalars, so they keep the most rho security available with that bit. Sizes with more spare bits (for example 381/509 with 3, or 376/504 with 8) were kept as documented alternatives; each extra spare bit costs half a bit of rho. The archive notes that 381/509 was the previous recommendation.
+4. **Search direction for *c*.** *c* = 1, 2, 3, … in increasing order, so *p* descends from 2<sup>*k*</sup> and the first hit has the smallest *c*.
+5. **Prime and congruence conditions.** *p* must be prime and *p* ≡ 7 (mod 12), that is *p* ≡ 3 (mod 4) and *p* ≡ 1 (mod 3): single-exponentiation square roots, and the cube root of unity for GLV.
+6. **Search order for *b*.** *b* = 1, 2, 3, … in increasing order; the smallest *b* whose curve meets items 7–9 is taken. Because *E<sub>b</sub>* ≅ *E<sub>b'</sub>* exactly when *b*/*b'* is a sixth power mod *p*, this reaches each of the six isomorphism classes at its smallest representative. The *b* = 7 variants replace this step with *b* = 7.
+7. **Group order.** *n* = #*E<sub>b</sub>*(**F**<sub>*p*</sub>) must be prime (cofactor 1).
+8. **Scalar range.** *n* < *p*, so scalars keep the same spare top bit as field elements.
+9. **Twist criterion.** The quadratic twist must have order 3·*q* with *q* prime, the best possible for these curves. This is the only condition added beyond those that generate secp256k1.
+10. **First hit.** The scan takes the first (*c*, *b*) found, scanning *c* first and then *b*.
+11. **Post-selection checks (not filters).** The CM discriminant is −3 for every *j* = 0 curve, so it cannot separate candidates. The embedding degree was computed and reported for the candidates; it was not a selection condition. TODO: confirm that neither the embedding degree nor any other property was used to choose between candidates.
+12. **Generator.** *G* = (*x*<sub>0</sub>, *y*), where *x*<sub>0</sub> is the smallest positive integer for which *x*<sub>0</sub><sup>3</sup> + *b* is a square mod *p*, and *y* is the even square root (BIP340's lift_x). The two curves get different *x*<sub>0</sub> because this depends on *p* and *b*:
+    - bk383 (*b* = 14): *x* = 1 gives 1 + 14 = 15, and *x* = 2 gives 8 + 14 = 22; neither is a square mod *p*. *x* = 3 gives 27 + 14 = 41, which is a square. So *G* = lift_x(3).
+    - bk511 (*b* = 3): *x* = 1 gives 1 + 3 = 4 = 2<sup>2</sup>, a square. So *G* = lift_x(1) = (1, 2).
+
+#### The same procedure reproduces secp256k1
+
+On secp256k1's prime template *p* = 2<sup>256</sup> − 2<sup>32</sup> − *c*, the same scan without the twist criterion (item 9) returns *c* = 977, *b* = 7: secp256k1's *p* and *b*. With the twist criterion, secp256k1 is skipped, because its twist order is 3<sup>2</sup> · 13<sup>2</sup> · 3319 · 22639 · *P*<sub>220</sub>. The scan direction and tie-breaking are the same; only the prime template differs (see Selection rule).
+
+#### Candidates and why each was not selected
+
+| *k* | Rule | *c* | *b* | Spare top bits | *G<sub>x</sub>* | Rho | Fold constant bits | Embedding degree | Outcome |
+|---|---|---|---|---|---|---|---|---|---|
+| 376 | smallest *b* | 10380273 | 5 | 8 | 2 | 2<sup>187.0</sup> | 32 | ≥ 2<sup>34.81</sup> (lower bound) | not selected: 8 spare bits, where one flag bit is enough |
+| 376 | *b* = 7 fixed | 30329313 | 7 | 8 | 1 | 2<sup>187.0</sup> | 33 | ≥ 2<sup>94.08</sup> (lower bound) | not selected: 8 spare bits, where one flag bit is enough |
+| 377 | smallest *b* | 26332369 | 5 | 7 | 3 | 2<sup>187.5</sup> | 32 | exact: *n* − 1 | not selected: 7 spare bits, where one flag bit is enough; same curve as the *b* = 7 candidate at this *k* |
+| 377 | *b* = 7 fixed | 26332369 | 7 | 7 | 1 | 2<sup>187.5</sup> | 32 | lower bound only (*k* > 10000) | not selected: 7 spare bits, where one flag bit is enough |
+| 378 | smallest *b* | 1693533 | 3 | 6 | 1 | 2<sup>188.0</sup> | 27 | exact: *n* − 1 | not selected: 6 spare bits, where one flag bit is enough |
+| 378 | *b* = 7 fixed | 42623865 | 7 | 6 | 1 | 2<sup>188.0</sup> | 32 | ≥ 2<sup>47.4</sup> (lower bound) | not selected: 6 spare bits, where one flag bit is enough |
+| 379 | smallest *b* | 24751789 | 10 | 5 | 1 | 2<sup>188.5</sup> | 30 | exact: (*n* − 1)/2 | not selected: 5 spare bits, where one flag bit is enough |
+| 379 | *b* = 7 fixed | 28141645 | 7 | 5 | 2 | 2<sup>188.5</sup> | 30 | exact: (*n* − 1)/2 | not selected: 5 spare bits, where one flag bit is enough |
+| 380 | smallest *b* | 5445729 | 13 | 4 | 2 | 2<sup>189.0</sup> | 27 | exact: *n* − 1 | not selected: 4 spare bits, where one flag bit is enough |
+| 380 | *b* = 7 fixed | 167957589 | 7 | 4 | 2 | 2<sup>189.0</sup> | 32 | ≥ 2<sup>139.12</sup> (lower bound) | not selected: 4 spare bits, where one flag bit is enough |
+| 381 | smallest *b* | 25456573 | 11 | 3 | 2 | 2<sup>189.5</sup> | 28 | exact: (*n* − 1)/2 | not selected: 3 spare bits, where one flag bit is enough |
+| 381 | *b* = 7 fixed | 111515485 | 7 | 3 | 2 | 2<sup>189.5</sup> | 30 | exact: (*n* − 1)/2 | not selected: 3 spare bits, where one flag bit is enough |
+| 382 | smallest *b* | 1017885 | 12 | 2 | 1 | 2<sup>190.0</sup> | 22 | ≥ 2<sup>130.63</sup> (lower bound) | not selected: 2 spare bits, where one flag bit is enough |
+| 382 | *b* = 7 fixed | 5621253 | 7 | 2 | 3 | 2<sup>190.0</sup> | 25 | exact: (*n* − 1)/216 | not selected: 2 spare bits, where one flag bit is enough |
+| 383 | smallest *b* | 1694677 | 14 | 1 | 3 | 2<sup>190.5</sup> | 22 | exact: (*n* − 1)/10 | **selected** |
+| 383 | *b* = 7 fixed | 10386889 | 7 | 1 | 1 | 2<sup>190.5</sup> | 25 | exact: (*n* − 1)/6 | not selected: *b* = 7 fixed gives a larger *c* than the smallest-*b* rule |
+| 504 | smallest *b* | 11807397 | 7 | 8 | 3 | 2<sup>251.0</sup> | 32 | exact: (*n* − 1)/3 | not selected: 8 spare bits, where one flag bit is enough; same curve as the *b* = 7 candidate at this *k* |
+| 504 | *b* = 7 fixed | 11807397 | 7 | 8 | 3 | 2<sup>251.0</sup> | 32 | lower bound only (*k* > 10000) | not selected: 8 spare bits, where one flag bit is enough |
+| 505 | smallest *b* | 11086561 | 12 | 7 | 1 | 2<sup>251.5</sup> | 31 | exact: (*n* − 1)/2 | not selected: 7 spare bits, where one flag bit is enough |
+| 505 | *b* = 7 fixed | 378300265 | 7 | 7 | 1 | 2<sup>251.5</sup> | 36 | exact: (*n* − 1)/64 | not selected: 7 spare bits, where one flag bit is enough |
+| 506 | smallest *b* | 52882965 | 3 | 6 | 1 | 2<sup>252.0</sup> | 32 | exact: *n* − 1 | not selected: 6 spare bits, where one flag bit is enough; same curve as the *b* = 7 candidate at this *k* |
+| 506 | *b* = 7 fixed | 52882965 | 7 | 6 | 3 | 2<sup>252.0</sup> | 32 | lower bound only (*k* > 10000) | not selected: 6 spare bits, where one flag bit is enough |
+| 507 | smallest *b* | 249601 | 5 | 5 | 3 | 2<sup>252.5</sup> | 23 | ≥ 2<sup>64.73</sup> (lower bound) | not selected: 5 spare bits, where one flag bit is enough |
+| 507 | *b* = 7 fixed | 27569569 | 7 | 5 | 1 | 2<sup>252.5</sup> | 30 | ≥ 2<sup>171.11</sup> (lower bound) | not selected: 5 spare bits, where one flag bit is enough |
+| 508 | smallest *b* | 47263677 | 23 | 4 | 1 | 2<sup>253.0</sup> | 30 | exact: (*n* − 1)/3 | not selected: 4 spare bits, where one flag bit is enough |
+| 508 | *b* = 7 fixed | 195286113 | 7 | 4 | 1 | 2<sup>253.0</sup> | 32 | ≥ 2<sup>129.58</sup> (lower bound) | not selected: 4 spare bits, where one flag bit is enough |
+| 509 | smallest *b* | 9545545 | 19 | 3 | 3 | 2<sup>253.5</sup> | 27 | ≥ 2<sup>48.56</sup> (lower bound) | not selected: 3 spare bits, where one flag bit is enough |
+| 509 | *b* = 7 fixed | 684172513 | 7 | 3 | 1 | 2<sup>253.5</sup> | 33 | ≥ 2<sup>45.55</sup> (lower bound) | not selected: 3 spare bits, where one flag bit is enough |
+| 510 | smallest *b* | 105462021 | 12 | 2 | 1 | 2<sup>254.0</sup> | 29 | exact: *n* − 1 | not selected: 2 spare bits, where one flag bit is enough |
+| 510 | *b* = 7 fixed | 126694413 | 7 | 2 | 4 | 2<sup>254.0</sup> | 29 | exact: *n* − 1 | not selected: 2 spare bits, where one flag bit is enough |
+| 511 | smallest *b* | 66464101 | 3 | 1 | 1 | 2<sup>254.5</sup> | 27 | exact: *n* − 1 (see Security) | **selected** |
+| 511 | *b* = 7 fixed | 172034737 | 7 | 1 | 1 | 2<sup>254.5</sup> | 29 | ≥ 2<sup>64.72</sup> (lower bound) | not selected: *b* = 7 fixed gives a larger *c* than the smallest-*b* rule |
+
+The next hits of the rule, in scan order:
+
+| *k* | Rule | First hits (*c*, *b*), in scan order |
+|---|---|---|
+| 383 | b = 7 fixed | (10386889, 7) |
+| 383 | smallest b | (1694677, 14), (9070885, 12), (10386889, 7) |
+| 384 | b = 7 fixed | (225114369, 7), (280709265, 7) |
+| 384 | smallest b | (3474933, 11), (25454517, 10), (51313845, 3) |
+| 511 | b = 7 fixed | (172034737, 7) |
+| 511 | smallest b | (66464101, 3), (97162357, 23), (114231337, 39) |
+| 512 | b = 7 fixed | (314258493, 7), (322521573, 7) |
+| 512 | smallest b | (115401765, 3), (119884509, 12), (130969305, 17) |
+
+Reasons, as recorded:
+- **Other sizes (376–382, 504–510).** These leave more than one spare bit. One flag bit is enough for the *y* parity, and each extra spare bit costs half a bit of rho, so the largest sizes with one spare bit, 383 and 511, were chosen. The smaller sizes are documented alternatives.
+- ***b* = 7 at 383 and 511.** These give *c* = 10386889 and *c* = 172034737, with fold constants of 25 and 29 bits, against 22 and 27 bits for the smallest-*b* curves. The smallest-*b* rule is just as rigid and yields the smaller *c*.
+- **Later hits at the same size.** They come after the first hit in scan order, so the rule does not reach them.
+- **Full 384- and 512-bit sizes.** Other proposals at these sizes (Finney-384, yelhousni and callebtc secp384k1, Roasbeef's secp512k1) use every bit, leaving no spare bit for parity (see Why not other curves).
+- TODO: record whether the embedding degree of any candidate played a part in rejecting it.
+
+#### Order in which the choices were made
+
+1. Keep secp256k1's shape and the GLV endomorphism (items 1, 2 and 5).
+2. Size: the archive records 381/509 (3 spare bits) as the previous recommendation, and its summary recommends 383/511 because one flag bit is enough. The archive was generated on 2026-12-09 and tabulates all 16 sizes, so the candidates at all 16 sizes were known by then. TODO: confirm when the one-flag-bit requirement was set relative to computing the candidates.
+3. Smallest *b* rather than *b* = 7, because it gives a smaller *c*. This compares outputs of both rules, so it was made after seeing them.
+4. The twist criterion (item 9).
+5. TODO: give the dates or the sequence of steps 2–4, and say whether the twist criterion was fixed before or after the candidates were computed.
+6. TODO: say whether any other choice (for example the prime form 2<sup>*k*</sup> − *c*, or the generator rule) was settled after seeing outputs.
+
+The plausible space of variants of this procedure is estimated at about 2<sup>9</sup>–2<sup>10</sup>. For comparison, the BADA55 analysis counts 294912 ≈ 2<sup>18</sup> choices that an author of a "minimal" curve standard can plausibly argue for ([How to manipulate curve standards](https://bada55.cr.yp.to/bada55-20150927.pdf), §6.9). TODO: list the variants counted in the 2<sup>9</sup>–2<sup>10</sup> estimate.
+
+#### Reproducing the selection
+
+The search scripts are not yet in this repository ("The search scripts are to be published with this BIP", Reproduction). The commands below are from the computation archive. They need PARI/GP 2.15 or later and Python 3.
+
+PARI/GP, using `koblitz.gp` (search) and `derive.gp` (parameters):
+
+```
+gp -q
+read("koblitz.gp"); read("derive.gp");
+search(256, 2^32, 0, 0, 1)   \\ secp256k1 check: [[977, 7]]
+search(383, 0, 1, 0, 3)      \\ smallest b, first 3 hits
+search(511, 0, 1, 0, 3)
+search(383, 0, 1, 7, 1)      \\ b = 7 fixed
+search(511, 0, 1, 7, 1)
+```
+
+The arguments are `search(k, off, tw, fixb, want)`: `off` is the 2<sup>32</sup> term of the prime template, `tw` turns on the twist criterion, and `fixb` is 0 for smallest *b* or the fixed *b*.
+
+Pure Python, independent of PARI (`koblitz.py`):
+
+```
+python3 koblitz.py search 256 --off32 --no-twist   # secp256k1 check: c=977, b=7
+python3 koblitz.py search 383 --want 3
+python3 koblitz.py search 511 --want 3
+python3 koblitz.py search 383 --b 7
+python3 koblitz.py search 511 --b 7
+```
+
+For every size, `python3 build_curves.py` collects the first hits, `JOBS=4 SECS=25 ./run_derive.sh` derives the parameters, and `python3 assemble.py && python3 koblitz.py verify results.json` merges and re-checks every constant. The generator is recomputed by `derive.gp` as the smallest *x* ≥ 1 with *x*<sup>3</sup> + *b* a square, taking the even *y*.
 
 ## Reproduction
 
