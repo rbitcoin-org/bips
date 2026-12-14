@@ -116,15 +116,15 @@ P2MR has no key path, so the leaves carry the whole security.
 
 ## Deployment
 
-TBD. This document activates on its own, after or without bip-checkshrincs and BIP360. In the reference implementation, the deployment `bkcurves` (version bit 3) is always active on regtest and never active elsewhere.
+TBD. This document activates on its own, after or without bip-checkshrincs and BIP360. In the reference implementation, the deployment `bkcurves` is an activation height until it has a deployment: genesis on regtest and unset elsewhere. `-testactivationheight=bkcurves@<height>` sets it.
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/76f1ace41d232d4aeb7c3cef5f575e5865af4eeb/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test` (see bip-checkshrincs). Entries whose comment starts with `bk/` cover, for each curve: explicit `SIGHASH_ALL`, hash type 0x00, signatures over `key_version` 0 and over the other curve's, an altered *s*, lengths 2L − 1 and 2L + 2, empty signatures with `OP_CHECKSIG` and `OP_CHECKSIGADD`, `OP_CHECKSIGVERIFY` with a valid signature (it pushes nothing) and with an empty one (it fails), a key that is not a point, n-of-n at the weight ceiling, key reuse that exhausts the budget, budgets of exactly 0 and −1, and the deployment inactive. Entries starting with `p2mr/` include bk383 keys in P2MR leaves.
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/32720f5581621063bc8b1f89828cf5450df41742/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test` (see bip-checkshrincs). Entries whose comment starts with `bk/` cover, for each curve: explicit `SIGHASH_ALL`, hash type 0x00, signatures over `key_version` 0 and over the other curve's, an altered *s*, lengths 2L − 1 and 2L + 2, empty signatures with `OP_CHECKSIG` and `OP_CHECKSIGADD`, `OP_CHECKSIGVERIFY` with a valid signature (it pushes nothing) and with an empty one (it fails), a key that is not a point, n-of-n at the weight ceiling, key reuse that exhausts the budget, budgets of exactly 0 and −1, and the deployment inactive. Entries starting with `p2mr/` include bk383 keys in P2MR leaves.
 
 ## Reference implementation
 
-The `bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/bk-tapscript), at commit [`76f1ace41d`](https://github.com/rbitcoin-org/bitcoin/commit/76f1ace41d232d4aeb7c3cef5f575e5865af4eeb), on top of bip-checkshrincs's reference implementation. It vendors libbkcurves.
+The `bk-tapscript` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/bk-tapscript), at commit [`32720f5581`](https://github.com/rbitcoin-org/bitcoin/commit/32720f5581621063bc8b1f89828cf5450df41742), on top of bip-checkshrincs's reference implementation. It vendors libbkcurves.
 
 A second implementation, on the [`consensus/pq-2-bk-tapscript`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-2-bk-tapscript) branch of rbitcoin, uses libbkcurves at the same commit and passes the same vectors.
 
