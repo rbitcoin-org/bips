@@ -142,6 +142,30 @@ Verification still needs the affine *y* of *R'*, as BIP340 does, to compare pari
 - **The resulting claim is limited:** these curves raise the cost of discrete logarithms and key recovery to 2<sup>190</sup>–2<sup>254</sup> (rho 2<sup>190.5</sup> and 2<sup>254.5</sup> in bip-bk-curves), while hash-collision security stays at Bitcoin's existing 2<sup>128</sup>. The key-recovery half of that claim needs the nonce, the challenge, and the auxiliary mask to each carry about bitlen(*n*) bits of entropy.
 - **Two SHA-256 outputs do not meaningfully raise the collision bound.** A collision in the concatenation of two SHA-256 hashes costs about 2<sup>135</sup> by Joux's multicollision attack, not 2<sup>256</sup>. The 2<sup>128</sup> statement above stands. The second hash buys output entropy and preimage width, not collision resistance.
 
+**Why the SHA-256 pair is enough for the design goal.**
+- **The goal.** The bk curves aim to keep at least 128-bit security even if improvements to Pollard's rho, or a practical form of the non-uniform precomputation attack of Bernstein and Lange ("Non-uniform cracks in the concrete", 2013), would reduce secp256k1 to about 85-bit security, the cube root of its group order. The target is 128 bits, not 192 or 256 bits.
+- **Collisions.** Under that goal, two concatenated SHA-256 outputs are enough. Their collision resistance is only about 2<sup>128</sup>: by Joux's multicollision attack (2004), concatenating the outputs of iterated hashes adds little collision resistance (see "Why SHA-256 only" above). Their preimage resistance and PRF margins are at least 2<sup>256</sup>.
+  - Schnorr challenge security rests on random-oracle and second-preimage-type properties, not on collision resistance as such. A collision on the challenge *e* = *hash_to_scalar*("challenge", *r* || *pk* || *m*) can only be exploited if *R* and *P* are fixed first, so only the signer can exploit it, and it yields one signature valid for two messages. That is the same 2<sup>128</sup> exposure that the SHA-256 sighash already has, and it is the signer-side case of the collision bound above. Where *R* is fixed before the message, as in MuSig2- or FROST-style preprocessing, a party who controls the message can also look for colliding challenges, again at about 2<sup>128</sup>.
+  - Bitcoin's sighashes, txids, Merkle roots and Taproot commitments are SHA-256. A wider signature hash would therefore not raise the system's collision security.
+- **RFC 9380.** RFC 9380 requires the hash output length to be at least 2*k* bits for *k*-bit security in `expand_message_xmd`, so SHA-256 is rated at exactly *k* = 128, which matches the goal. Its P-384 and P-521 suites use SHA-384 and SHA-512 because those suites target higher *k*. The bk curves deliberately do not claim more than 128-bit security for the scheme as a whole.
+- **Why stay on SHA-256.**
+  - Bitcoin keeps a single hash primitive and a single cryptanalytic assumption, and consensus gains no new primitive.
+  - Implementations reuse BIP340's tagged-hash code and tag midstates, and SHA-256 hardware acceleration is widely available.
+  - SHA-512 would not add real diversity: it is the same SHA-2 design as SHA-256, with 64-bit words.
+  - The reduction bias does not depend on this choice. SHA-384 and SHA-512 would produce the same *L* = 48 and *L* = 64 bytes, and the statistical distance from uniform stays about 2<sup>−190.53</sup> (bk383) and 2<sup>−255.78</sup> (bk511).
+- **The curves themselves under the stated threat.** All figures below are approximate and count group operations. Let *n* be the group order. In the non-uniform attack, about 2<sup>(2/3)·log2 *n*</sup> precomputation lets each later discrete logarithm be solved in about 2<sup>log2(*n*)/3</sup>.
+  - bk511 keeps a wide margin above 128 bits under this attack, at about 2<sup>170</sup> per key.
+  - bk383 is borderline under this specific attack: about 2<sup>127.7</sup> per key is just under 128 bits. It stays well above the target against plain rho (about 2<sup>190.5</sup>) and against multi-target rho.
+  - The precomputation itself, about 2<sup>255</sup> for bk383 and about 2<sup>341</sup> for bk511, is far above 2<sup>128</sup> for both curves.
+
+| Curve | Plain rho | Precomputation | Per key after precomputation | Multi-target rho, *T* = 2<sup>30</sup> |
+|---|---|---|---|---|
+| secp256k1 | 2<sup>127.0</sup> | 2<sup>170.7</sup> | 2<sup>85.3</sup> | 2<sup>112.0</sup> |
+| bk383 | 2<sup>190.5</sup> | 2<sup>255.3</sup> | 2<sup>127.7</sup> | 2<sup>175.5</sup> |
+| bk511 | 2<sup>254.5</sup> | 2<sup>340.7</sup> | 2<sup>170.3</sup> | 2<sup>239.5</sup> |
+
+Plain rho is √(π*n*/12), as in bip-bk-curves. Multi-target rho is the per-key cost of finding one of *T* keys, about √(π*n*/(12*T*)), shown for *T* = 2<sup>30</sup> keys.
+
 **Why two tagged hashes.** A single 32-byte tagged hash returns 256 bits. So does `expand_message_xmd` (RFC 9380, SHA-256), despite the wider string it returns: it compresses the whole input into one 256-bit block *b*<sub>0</sub>, and every later output block depends only on *b*<sub>0</sub> and the public domain-separation tag. The nonce *k*, the challenge *e*, and the auxiliary mask are then each a public function of a single 256-bit value.
 
 On bk511 that is a multi-target key recovery. An attacker who collects *T* signatures enumerates candidates for *b*<sub>0</sub>, recomputes the nonce *k* from that block alone, computes *k*·*G*, and looks the resulting *r* up in a table of those signatures. A hit gives *k*, and then *d* = (*s* − *k*)·*e*<sup>−1</sup> mod *n*. The work is about 2<sup>256</sup>/*T* scalar multiplications, about 2<sup>265</sup>/*T* group operations. That group-operation cost drops below bk511's rho bound of 2<sup>254.5</sup> once *T* is past about 2<sup>11</sup> signatures, which undercuts a 2<sup>254</sup> key-recovery claim. The same cost stays above bk383's rho of 2<sup>190.5</sup> until *T* passes about 2<sup>74.5</sup>, so bk383 is unaffected in practice.
