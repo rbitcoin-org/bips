@@ -22,19 +22,29 @@ Using them is opt-in, key by key. Scripts without either opcode are unaffected.
 
 ## Motivation
 
-The cryptography-upgrade design discussed on Delving Bitcoin ([topic 3338](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)) adds a Tripwire: a NUMS point whose spend disables the elliptic-curve leaf version of the new output type. It was proposed by Pieter Wuille ([bitcoindev, 2026-06-25](https://groups.google.com/g/bitcoindev/c/aWYtPLVPZ3U)) after an idea of Tadge Dryja:
+Today a holder's only defence against a broken key type is to move their coins in time. That fails holders who cannot act when a break becomes public: an owner who has died and left the coins to young heirs, one who is incapacitated, a rarely touched cold-storage setup. It also sends every holder to the chain at once.
+
+This document lets a script say, key by key, that a key must stop working once its key type is publicly shown to be broken. Until then the key works as usual, with its small signature. A spend of the tripwire disables it from the next block on, with no further soft fork and nothing for the holder to do, and the script's other paths, such as a SHRINCS key, still spend. A wallet can sign with elliptic-curve keys every day and still leave a script that is safe for its heirs if the curve falls decades from now. The protection starts at the trip. A published attack trips nothing by itself: someone who can forge must spend a tripwire leaf, and until that is mined, keys behind a trip opcode are as exposed as any other. A breaker who keeps the break secret will not trip it at all.
+
+The trigger is Pieter Wuille's Tripwire ([bitcoindev, 2026-06-25](https://groups.google.com/g/bitcoindev/c/aWYtPLVPZ3U)), suggested by Tadge Dryja:
 
 > Whenever a transaction is mined whose input contains a successful "\<NUMS\> OP_CHECKSIG", EC opcodes/paths are disabled within the new output type, as of the next block.
 
-Its purpose is not security: only a benign breaker would reveal a break. It makes the expectation that a broken scheme will be turned off explicit in the consensus rules. Then disabling the scheme later is not a surprise confiscation.
+The cryptography-upgrade design on Delving Bitcoin ([topic 3338](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)) adopts it as a P-521 NUMS point whose spend disables the elliptic-curve leaf version of the new output type, for every holder. Its purpose differs from this document's. The design says the Tripwire "is not a security mechanism as it can only be triggered by a benign ECDLP breaker". Instead, "it is a game-theoretical mechanism to incentivize usage that makes future upgrades easy": it writes the expectation that a broken curve will be disabled into the consensus rules, so that disabling it later is not confiscation.
 
-The discussion's main objection is that the Tripwire is mandatory. Holders who prefer to keep secp256k1-only paths, accepting the risk, cannot use the new output type without it ([posts 117, 384, 644](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)).
+The main objection to that design is that its Tripwire is mandatory ([#36](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/36), [#37](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/37), [#117](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338/117)). This document rejects a mandatory Tripwire for two reasons:
+- Whether a weakened key type is still good enough depends on the coins' value, how long they are held and the holder's tolerance for risk. A key too weak for a large output may be fine for a small one. A mandatory Tripwire takes that choice away, and holders must accept it to use the new output type at all.
+- It does not settle the question it was meant to settle. No rule can make holders add a SHRINCS path. Wallets that want the new output type but not the Tripwire will leave one out, and their users will resist any trip, or any later disabling, that would strand their coins.
+
+An opt-in tripwire avoids both problems. The only keys it disables are those whose holders asked for it. Tripping them confiscates nothing, and neither would a later soft fork that disabled the same keys before a trip, because their holders asked for exactly that. Holders who prefer plain secp256k1 keep it.
 
 This document keeps the trigger and makes the effect a script-level choice:
 - each key in each script opts in or not;
 - each key type trips separately, so a break of one curve leaves the others working;
 - SHRINCS, a different kind of scheme, has a tripwire and a trip opcode of its own;
 - a tripped key takes an empty signature, like a missing one, so thresholds degrade instead of locking funds. For example, `<k1> OP_TRIPSIG OP_CHECKSIG <s> OP_TRIPSHRINCS OP_CHECKSHRINCSADD 1 OP_NUMEQUAL` keeps working through the SHRINCS key after secp256k1 trips.
+
+Wallets can then serve different holders. A wallet for small amounts that guards its public keys well might offer a plain secp256k1 leaf and a plain SHRINCS leaf, and judge for itself when secp256k1 is no longer safe for it. A wallet for long-term storage might hold a single-key leaf for each of secp256k1, bk511 and SHRINCS, each key behind its trip opcode, plus one leaf with no trip opcodes that needs all three.
 
 ## Specification
 
@@ -107,7 +117,7 @@ These rules apply in leaf version 0xc0 wherever it runs: P2TR script paths (BIP3
 
 ## Rationale
 
-- **Opt-in.** A tripwire is part of the script the owner commits to. Nothing that does not use a trip opcode changes when a tripwire trips, so the Tripwire cannot confiscate anyone who did not ask for it. Whether a future soft fork disables a key type outright is a separate question. Holders who opted in have already said they expect it.
+- **Opt-in.** A tripwire is part of the script the owner commits to. Nothing that does not use a trip opcode changes when a tripwire trips, so the Tripwire cannot confiscate anyone who did not ask for it. A later soft fork could disable the keys behind a trip opcode before any tripwire is spent, and their holders have already said they expect that. Disabling a key type outright, for holders who did not opt in, is a separate question this document does not take up.
 - **One trip opcode per signature opcode family.** Within a family, each key type has its own length, so a length names a scheme exactly and a trip opcode needs nothing but the key in front of it: it costs no curve arithmetic. Across families lengths collide: bk383 and SHRINCS keys are both 48 bytes. Rather than make one family's key sizes avoid the other's, each family gets the trip opcode that reads its own tripwires. `OP_TRIPSIG` stands before `OP_CHECKSIG*`, `OP_TRIPSHRINCS` before `OP_CHECKSHRINCS*`. A future signature opcode family can add its own tripwires and trip opcode the same way. Putting the wrong trip opcode before a key is the script author's choice, like any other script; it can only make the key stop working on the wrong trip, or not stop on the right one.
 - **A dead key, not a failing opcode.** If a trip opcode or the check failed the script, every leaf holding a tripped key would become unspendable, even one with a working alternative in the same leaf. A key that never verifies behaves like a key whose holder did not sign: the spender gives an empty signature, and `OP_CHECKSIGADD` thresholds and `OP_IF` branches stay usable. A non-empty signature fails the script, as BIP342 does for any signature that does not verify.
 - **2-byte keys in every script.** Today a 2-byte key is an unknown key type, in `OP_CHECKSIG*` and `OP_CHECKSHRINCS*` alike: an empty signature fails the check and any other succeeds. The rule keeps the first and makes the second fail the script, so it only tightens and is a soft fork. Applying it to every tapscript keeps the meaning of a signature check independent of what else the script contains, so implementations need no per-script state. It gives up 2-byte keys as a future key type; no proposal uses that size, and a key type that short could not be secure.
@@ -117,7 +127,8 @@ These rules apply in leaf version 0xc0 wherever it runs: P2TR script paths (BIP3
 - **Independent of P2MR.** Trips and both trip opcodes work in P2TR, so this deployment does not need BIP360. Each tripwire becomes trippable once its key type is verified: SIG32 with this deployment, SHRINCS with bip-checkshrincs, SIG48 and SIG64 with bip-bk-tapscript.
 - **Next block.** As in the original proposal. A block's own transactions are validated against the state before it, so a block cannot both trip a tripwire and depend on it.
 - **Tripping is not monotone.** After a trip, `OP_TRIPSIG 0xdead OP_EQUAL` with a 32-byte element on the stack becomes satisfiable. That is allowed: these scripts were `OP_SUCCESS` scripts, and the rule is fixed by this document. Software must re-check unconfirmed transactions that contain a trip opcode whenever the set of tripped tripwires changes, in either direction (a trip, or a reorganization that undoes one).
-- **SHRINCS too.** SHRINCS rests on SHA-256 alone. A SHRINCS forgery under the NUMS key would show the scheme, or its parameters, are broken. That case deserves the same signal as a curve break.
+- **SHRINCS too.** SHRINCS rests on SHA-256 alone. A SHRINCS forgery under the NUMS key would show the scheme, or its parameters, are broken. A newly designed scheme is, if anything, more likely to have a flaw than a long-studied curve, so that case deserves the same signal as a curve break.
+- **An opcode, not a leaf version or a connector output.** A trip opcode sits between a key and its check, so it composes with the rest of the script, and with Miniscript, at one byte per key. Tripping by leaf version can express the same policies, but a wallet must then split every policy into leaves by trip, which is harder to build and does not compose. A general rule like "this path fails once that output is spent" would cost every script a reference to an output.
 - **Regtest keys.** No one can test a NUMS trip. Regtest is a test network, so its keys have published secrets.
 
 ## Backward compatibility
