@@ -127,11 +127,11 @@ These rules apply in leaf version 0xc0 wherever it runs: P2TR script paths (BIP3
 
 ## Deployment
 
-TBD. In the reference implementation, the deployment `tripwire` (version bit 4) is always active on regtest and never active elsewhere.
+TBD. In the reference implementation, the deployment `tripwire` is an activation height until it has a deployment: genesis on regtest and unset elsewhere. `-testactivationheight=tripwire@<height>` sets it, and a block below it trips nothing.
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/07f919b66023bc0fafeb9c7c6dfa95bf7d8bd4a7/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/8f06583a17434ce261ac0ec8feac8b0f7f6a03eb/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
 - each tripwire's key behind its trip opcode, tripped and not, with a valid signature and with an empty one;
 - an empty stack, and elements of other sizes, for both opcodes;
 - with SIG48 tripped and SHRINCS not: a 48-byte element replaced by `OP_TRIPSIG` and left by `OP_TRIPSHRINCS`;
@@ -145,7 +145,7 @@ The functional test `feature_tripwire.py` trips each tripwire on regtest by spen
 
 ## Reference implementation
 
-The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`07f919b660`](https://github.com/rbitcoin-org/bitcoin/commit/07f919b66023bc0fafeb9c7c6dfa95bf7d8bd4a7), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
+The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`8f06583a17`](https://github.com/rbitcoin-org/bitcoin/commit/8f06583a17434ce261ac0ec8feac8b0f7f6a03eb), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
 
 A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
 
