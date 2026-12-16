@@ -145,7 +145,7 @@ TBD. In the reference implementation, the deployment `tripwire` is an activation
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/0b6c997f05f696b5571a18e717b196cc6f124bdb/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/101bc2d5368d31528247e183ea34ffb79d1a0ace/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
 - each tripwire's key behind its trip opcode, tripped and not, with a valid signature and with an empty one;
 - an empty stack, and keys of other sizes, for both opcodes;
 - what may follow a trip opcode, tripped and not: each of its family's signature opcodes is accepted, while any other opcode, a push (even of `0xac`) or the end of the script fails it, and one in a branch that does not run is not checked;
@@ -160,7 +160,7 @@ The functional test `feature_tripwire.py` trips each tripwire on regtest by spen
 
 ## Reference implementation
 
-The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`0b6c997f05`](https://github.com/rbitcoin-org/bitcoin/commit/0b6c997f05f696b5571a18e717b196cc6f124bdb), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
+The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`101bc2d536`](https://github.com/rbitcoin-org/bitcoin/commit/101bc2d5368d31528247e183ea34ffb79d1a0ace), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
 
 A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
 
