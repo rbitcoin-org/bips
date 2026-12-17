@@ -143,6 +143,10 @@ These rules apply in leaf version 0xc0 wherever it runs: P2TR script paths (BIP3
 
 TBD. In the reference implementation, the deployment `tripwire` is an activation height until it has a deployment: genesis on regtest and unset elsewhere. `-testactivationheight=tripwire@<height>` sets it, and a block below it trips nothing.
 
+## Open questions
+
+- **assumeutxo.** Which tripwires are tripped is chain state that a UTXO set does not carry: it comes from the blocks that spent tripwire leaves, not from the outputs left. A node that loads a snapshot validates the blocks after its base without knowing the trips below it, so it would accept spends that tripped keys can no longer make. The reference implementation does not handle this. One way is for each snapshot's parameters to commit to the tripwires tripped at its base, set when the snapshot loads and checked when background validation reaches the base; another is to refuse snapshots once this deployment is active. This concerns implementations with assumeutxo, such as Bitcoin Core, rather than the consensus rules.
+
 ## Test vectors
 
 [`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/23e5acfc49265b19844e94b849d47a707504c2c9/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
