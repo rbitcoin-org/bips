@@ -100,7 +100,7 @@ A block *trips* tripwire *T* if this deployment and the deployment in the "Requi
 
 Once this deployment and any deployment in the "Requires" column for *T* are active, the block being valid means *S<sub>T</sub>* ran and a signature under *K<sub>T</sub>* verified. Before this deployment is active nothing trips. Before the "Requires" deployment is active a spend also proves nothing: *K<sub>SIG48</sub>* and *K<sub>SIG64</sub>* are unknown key types that accept any non-empty signature, and `OP_CHECKSHRINCS` is still an `OP_SUCCESSx`. A key-path spend reveals no leaf and trips nothing, even if the output's tree contains *S<sub>T</sub>*. Neither does any other leaf holding the same key bytes, such as `<K_SIG48> OP_CHECKSHRINCS`.
 
-Tripwire *T* is *tripped* for a block *B* if an ancestor of *B* (not *B* itself) tripped *T*. A trip therefore takes effect from the next block. It lasts for every descendant of that block. A reorganization that removes the block removes the trip, unless a block still in the chain also tripped *T*.
+Tripwire *T* is *tripped* for a block *B* if an ancestor of *B* (not *B* itself) tripped *T*. A trip therefore takes effect from the next block: the tripping block's scripts, including those of transactions after the one that trips, run under its ancestors' trips alone. It lasts for every descendant of that block. A reorganization that removes the block removes the trip, unless a block still in the chain also tripped *T*.
 
 The trip is decided from the spent outputs' types and the witnesses. It does not depend on executing scripts, so it is the same for nodes that skip script validation for old blocks.
 
@@ -166,7 +166,7 @@ The functional test `feature_tripwire.py` trips each tripwire on regtest by spen
 
 ## Reference implementation
 
-The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`23e5acfc49`](https://github.com/rbitcoin-org/bitcoin/commit/23e5acfc49265b19844e94b849d47a707504c2c9), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
+The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`32b107fada`](https://github.com/rbitcoin-org/bitcoin/commit/32b107fada18b1a5af588b7a17acc308c9c8851f), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
 
 A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, written once the block's scripts pass and holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
 
