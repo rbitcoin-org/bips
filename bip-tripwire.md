@@ -72,7 +72,7 @@ For each tripwire *T* the network has a tripwire key *K<sub>T</sub>* and a tripw
 
 *S<sub>T</sub>* is a tapscript leaf (leaf version 0xc0). Anyone can put it in a script tree: a P2TR output with any internal key, or a P2MR output, and beside any other leaves.
 
-On every network except regtest, the keys are NUMS keys. *D* is `"BIP-Tripwire/"` followed by the key type's name. For *i* = 0, 1, 2, …, take *c* = `expand_message_xmd(bytes([i]), D, size)` (RFC 9380 with SHA-256, as in bip-bk-schnorr). For bk383 and bk511, clear the top bit of *c*, which selects the even *y*. The key is the first *c* that is a valid key encoding.
+On every network except regtest, the keys are NUMS keys. *D* is `"BIP-Tripwire/"` followed by the key type's name. For *i* = 0, 1, 2, …, take *c* = `expand_message_xmd(bytes([i]), D, size)` (RFC 9380 with SHA-256). For bk383 and bk511, clear the top bit of *c*, which selects the even *y*. The key is the first *c* that is a valid key encoding.
 
 | T | *D* | *i* | *K<sub>T</sub>* |
 |---|---|---|---|
@@ -94,7 +94,7 @@ On regtest, the keys have known secrets so that software can test a trip. Each s
 
 ### Tripping
 
-A block *trips* tripwire *T* if this deployment and the deployment in the "Requires" column for *T* are active for that block, and one of its transactions has an input that spends the leaf *S<sub>T</sub>*. An input spends a leaf *S* when:
+A block *trips* tripwire *T* if this deployment and the deployment in the "Requires" column for *T* are active for that block, and one of its transactions has an input that spends the leaf *S<sub>T</sub>*, whether the output it spends was created in an earlier block or by an earlier transaction of the same block. An input spends a leaf *S* when:
 - the output it spends is a P2TR output (witness version 1, 32-byte program), or a P2MR output (witness version 2, 32-byte program) while BIP360 is active; and
 - its witness, after removing an annex as BIP341 does, has at least two elements; the last (the control block) is non-empty and has leaf version 0xc0 (its first byte, with the lowest bit cleared, is 0xc0); and the one before it is byte for byte *S*, serialized as the minimal push of the key (`0x20`, `0x30` or `0x40` followed by the key) and then the opcode.
 
@@ -145,24 +145,26 @@ TBD. In the reference implementation, the deployment `tripwire` is an activation
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/101bc2d5368d31528247e183ea34ffb79d1a0ace/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/23e5acfc49265b19844e94b849d47a707504c2c9/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
 - each tripwire's key behind its trip opcode, tripped and not, with a valid signature and with an empty one;
 - an empty stack, and keys of other sizes, for both opcodes;
 - what may follow a trip opcode, tripped and not: each of its family's signature opcodes is accepted, while any other opcode, a push (even of `0xac`) or the end of the script fails it, and one in a branch that does not run is not checked;
 - with SIG48 tripped and SHRINCS not: a SHRINCS key behind `OP_TRIPSHRINCS` still works;
 - 2-byte keys in `OP_CHECKSIG*` and `OP_CHECKSHRINCS*`, with and without a trip opcode, with an empty signature, an arbitrary one and a valid one by another key;
+- a 2-byte key with a non-empty signature failing as a 2-byte key when less than 50 of the validation weight budget is left, since the rule is checked first;
 - a 1-of-2 threshold that still spends through its SHRINCS key after its secp256k1 key trips;
+- outside tapscript, in P2SH and P2WSH scripts (`tripwire/p2sh:`, `tripwire/p2wsh:`): either opcode, executed, fails as an undefined opcode, and one that is not executed counts toward the 201-opcode limit;
 - each of these in P2TR script paths (`tripwire/p2tr:`) as well as P2MR leaves (`tripwire/p2mr:`).
 
 Tripped tripwires appear among an entry's flags as `TRIPPED_SIG32`, `TRIPPED_SIG48`, `TRIPPED_SIG64` and `TRIPPED_SHRINCS`. They are chain state rather than rules, so the subset and superset checks of `script_assets_test` keep them fixed.
 
-The functional test `feature_tripwire.py` trips each tripwire on regtest by spending its leaf beside another leaf, SIG32 and SIG48 in P2TR outputs and SIG64 and SHRINCS in P2MR outputs. It checks that a key-path spend of an output holding *S<sub>SIG32</sub>*, and another leaf that checks *K<sub>SIG32</sub>*, trip nothing; that a trip starts at the next block, survives a restart and is undone by a reorganization; and that undoing a trip keeps the mempool's tripwire spends.
+The functional test `feature_tripwire.py` trips each tripwire on regtest by spending its leaf beside another leaf, SIG32 and SIG48 in P2TR outputs and SIG64 and SHRINCS in P2MR outputs. It checks that a key-path spend of an output holding *S<sub>SIG32</sub>*, and another leaf that checks *K<sub>SIG32</sub>*, trip nothing; that spends of the leaves below this deployment's height, or below the height of the deployment in the "Requires" column, trip nothing; that a spend with an annex trips, and so does a spend of an output created earlier in the same block; that a trip starts at the next block, survives a restart and is undone by a reorganization; that a reorganization onto a branch that trips evicts the mempool's tripwire spends; and that undoing a trip keeps them.
 
 ## Reference implementation
 
-The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`101bc2d536`](https://github.com/rbitcoin-org/bitcoin/commit/101bc2d5368d31528247e183ea34ffb79d1a0ace), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
+The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`23e5acfc49`](https://github.com/rbitcoin-org/bitcoin/commit/23e5acfc49265b19844e94b849d47a707504c2c9), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
 
-A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
+A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, written once the block's scripts pass and holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
 
 ## Copyright
 
