@@ -149,7 +149,7 @@ TBD. In the reference implementation, the deployment `tripwire` is an activation
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/23e5acfc49265b19844e94b849d47a707504c2c9/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/rbitcoin-org/bitcoin/blob/ab82919ded7d5736ba8938e7ee30824c29de205c/src/test/data/pq_script_assets.json) holds entries whose comment starts with `tripwire/`. They cover:
 - each tripwire's key behind its trip opcode, tripped and not, with a valid signature and with an empty one;
 - an empty stack, and keys of other sizes, for both opcodes;
 - what may follow a trip opcode, tripped and not: each of its family's signature opcodes is accepted, while any other opcode, a push (even of `0xac`) or the end of the script fails it, and one in a branch that does not run is not checked;
@@ -166,7 +166,7 @@ The functional test `feature_tripwire.py` trips each tripwire on regtest by spen
 
 ## Reference implementation
 
-The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`32b107fada`](https://github.com/rbitcoin-org/bitcoin/commit/32b107fada18b1a5af588b7a17acc308c9c8851f), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
+The `tripwire` branch of [rbitcoin-org/bitcoin](https://github.com/rbitcoin-org/bitcoin/tree/tripwire), at commit [`ab82919ded`](https://github.com/rbitcoin-org/bitcoin/commit/ab82919ded7d5736ba8938e7ee30824c29de205c), on top of the reference implementations of bip-checkshrincs and bip-bk-tapscript.
 
 A second implementation, on the [`consensus/pq-3-tripwire`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-3-tripwire) branch of rbitcoin, passes the same vectors. It keeps trips as one record per tripping block, written once the block's scripts pass and holding the block's hash, and derives each block's tripped tripwires from its ancestors' records.
 
