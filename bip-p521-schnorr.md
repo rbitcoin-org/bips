@@ -146,6 +146,10 @@ The remaining six spare bits must be zero, so each point has exactly one encodin
 
 **Why not ECDSA.** Schnorr signatures are linear, which MuSig2, FROST and adaptor signatures need, and they batch-verify. libsecp521r1 measures P-521 ECDSA verification at about 1.3 times the cost of this scheme's.
 
+## Backward compatibility
+
+This document defines a new signature scheme and changes no existing rule, so it introduces no incompatibility. Its signatures and keys are not interchangeable with those of BIP340, of P-521 ECDSA, or of the other P-521 Schnorr scheme named above, and verifying them needs an implementation of this document. bip-tapscript-c2 covers the compatibility of their use in transactions.
+
 ## Test vectors and reference implementation
 
 - [reference.py](bip-p521-schnorr/reference.py): reference implementation; pure Python, variable-time, not for production.
@@ -168,12 +172,12 @@ The remaining six spare bits must be zero, so each point has exactly one encodin
     - *s* = *n*;
     - a truncated signature.
 
-libsecp521r1 at commit [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0) verifies every vector as the file says (bip-p521-tapscript's reference implementations both run the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
+libsecp521r1 at commit [`0b8f672835`](https://github.com/rbitcoin-org/libsecp521r1/commit/0b8f672835bba6899b8737aa1b6bd9d625a1a6f0) verifies every vector as the file says (bip-tapscript-c2's reference implementation runs the file against it), and signs as reference.py does. [differential.py](bip-p521-schnorr/differential.py) checks a verifier built from it ([libsecp521r1_verify.c](bip-p521-schnorr/libsecp521r1_verify.c)) against reference.py on random signatures and on mutations of their keys, signatures and messages. At that commit, seeds 1 to 4 with 30 keys each (`./differential.py ./verify <seed> 30`, 780 cases a seed) report no mismatches.
 
 ## Acknowledgements
 
-The scheme is Olaoluwa Osuntokun's (Roasbeef): this document specifies the `libp521/v4` profile of his [libp521](https://github.com/Roasbeef/libp521), including its packed point encoding, its framed SHAKE256 transcripts and 66-byte scalar draws, and the rationale and machine-checked proofs behind them. Its published packed66 example is the check that reference.py implements the same scheme. This document follows the structure and much of the rationale of BIP340 by Pieter Wuille, Jonas Nick and Tim Ruffing.
+The scheme is Olaoluwa Osuntokun's (Roasbeef): this document specifies the `libp521/v4` profile of [libp521](https://github.com/Roasbeef/libp521), including its packed point encoding, its framed SHAKE256 transcripts and 66-byte scalar draws, and the rationale and machine-checked proofs behind them. Its published packed66 example is the check that reference.py implements the same scheme. This document follows the structure and much of the rationale of BIP340 by Pieter Wuille, Jonas Nick and Tim Ruffing.
 
 ## Copyright
 
-This document is licensed under the 2-clause BSD license.
+This document and its auxiliary files are licensed under the 2-clause BSD license.

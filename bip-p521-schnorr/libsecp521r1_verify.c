@@ -2,7 +2,7 @@
 #include <string.h>
 #include "secp521r1.h"
 #include "secp521r1_schnorrsig.h"
-/* Verifies with libsecp521r1 as bip-p521-tapscript implementations call it:
+/* Verifies with libsecp521r1 as bip-tapscript-c2 implementations call it:
  * a 66-byte key and a 132-byte signature only. Reads lines of
  * <pubkey hex> <message hex, or - for empty> <signature hex> from stdin
  * and prints 1 or 0 for each. Build: see differential.py. */
